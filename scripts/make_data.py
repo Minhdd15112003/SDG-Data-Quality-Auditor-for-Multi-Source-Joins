@@ -58,8 +58,8 @@ def percent_value(code: str, year: int) -> float:
     return round(min(97.5, max(20.0, trend + rng.uniform(-1.2, 1.2))), 1)
 
 
-def build():
-    provinces = pd.read_csv(DATA / "provinces.csv", dtype=str, keep_default_na=False)
+def build_clean(provinces: pd.DataFrame):
+    """Hai bảng sạch (chưa cài lỗi) — dùng lại cho benchmark."""
     names = dict(zip(provinces.geo_code, provinces.geo_name))
 
     a_rows: list[dict] = []
@@ -89,11 +89,14 @@ def build():
             b_rows.append({"tinh_thanh": name, "nam": year,
                            "ty_le": raw, "don_vi": RATIO_UNIT})
 
-    a = pd.DataFrame(a_rows)
-    b = pd.DataFrame(b_rows)
+    return pd.DataFrame(a_rows), pd.DataFrame(b_rows)
 
-    # Cài lỗi theo đúng danh sách ERRORS.
-    for kind, source, geo, period, _note in ERRORS:
+
+def apply_errors(a: pd.DataFrame, b: pd.DataFrame, provinces: pd.DataFrame,
+                 errors=ERRORS):
+    """Cài lỗi theo đúng danh sách; ground truth chính là danh sách này."""
+    names = dict(zip(provinces.geo_code, provinces.geo_name))
+    for kind, source, geo, period, _note in errors:
         if kind == "missing_period":
             if source == "A":
                 a = a[~((a.geo_code == geo) & (a.period == period))]
@@ -118,6 +121,13 @@ def build():
 
     a = a.sort_values(["geo_code", "period"], kind="stable").reset_index(drop=True)
     b = b.sort_values(["tinh_thanh", "nam"], kind="stable").reset_index(drop=True)
+    return a, b
+
+
+def build():
+    provinces = pd.read_csv(DATA / "provinces.csv", dtype=str, keep_default_na=False)
+    a, b = build_clean(provinces)
+    a, b = apply_errors(a, b, provinces)
 
     labels = [
         {"id": f"L{i + 1:02d}", "type": kind, "source": source,

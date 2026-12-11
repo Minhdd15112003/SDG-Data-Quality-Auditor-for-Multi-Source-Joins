@@ -165,16 +165,22 @@ def load_source(
     for pos, row in raw.iterrows():
         row_no = int(pos) + 2  # dòng 1 là tiêu đề
         geo_raw = str(row.get(geo_col, "")).strip()
-        code, method, score = index.resolve(geo_raw, fuzzy)
-        if code is None:
-            unmapped.append({"source": source, "row_no": row_no, "geo_raw": geo_raw})
-            continue
         period = parse_period(row.get(mapping.get("period"), "")) if mapping.get("period") else None
         value = parse_value(row.get(mapping.get("value"), "")) if mapping.get("value") else None
-        if period is None or value is None:
-            skipped.append({"source": source, "row_no": row_no, "geo_raw": geo_raw})
-            continue
         unit = str(row.get(mapping.get("unit"), "")).strip() if mapping.get("unit") else ""
+        code, method, score = index.resolve(geo_raw, fuzzy)
+        if code is None:
+            unmapped.append({
+                "source": source, "row_no": row_no, "geo_raw": geo_raw,
+                "period": period, "value": value, "unit": unit,
+            })
+            continue
+        if period is None or value is None:
+            skipped.append({
+                "source": source, "row_no": row_no, "geo_raw": geo_raw,
+                "period": period, "value": value, "unit": unit,
+            })
+            continue
         record = {
             "source": source,
             "geo_raw": geo_raw,

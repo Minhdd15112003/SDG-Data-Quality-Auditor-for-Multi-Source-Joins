@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# AI caches (không commit)
+benchmark/ai_cache/
+benchmark/human_cache/

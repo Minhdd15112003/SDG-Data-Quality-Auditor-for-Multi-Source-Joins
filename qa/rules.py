@@ -6,9 +6,17 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from . import ingest
+from . import catalog, ingest, trend
 
-DEFAULT_CONFIG = {"fuzzy": 0.85, "unit_tol": 0.15, "period_step": 1}
+DEFAULT_CONFIG = {
+    "fuzzy": 0.85,
+    "unit_tol": 0.15,
+    "period_step": 1,
+    "value_tol": 0.10,
+    "trend_z": 3.5,
+    "trend_min_abs": 10.0,
+    "trend_min_points": 4,
+}
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
@@ -27,6 +35,10 @@ class Issue:
     suggestion: str
     rows: list[dict] = field(default_factory=list)
     detail: dict = field(default_factory=dict)
+    template_id: str = ""
+    message_key: str = ""
+    origin: str = "rules"
+    ai: dict | None = None
 
 
 @dataclass
@@ -35,6 +47,7 @@ class Result:
     notes: list[dict]
     stats: dict
     units: dict
+    uncertain: list[dict] = field(default_factory=list)
 
 
 def unit_kind(unit: str):
@@ -73,14 +86,17 @@ def expected_factor(kind_a, kind_b):
     return None
 
 
-def _issue(type_, severity, source, geo, geo_name, period, rule, explanation,
-           suggestion, rows=None, detail=None, extra="") -> Issue:
+def _issue(type_, severity, source, geo, geo_name, period, rule, template_id,
+           slots, rows=None, detail=None, extra="", origin="rules", ai=None) -> Issue:
+    rendered = catalog.render(template_id, **slots)
     iid = f"{type_}|{source}|{geo or '-'}|{period if period is not None else '-'}|{extra}"
     return Issue(
         id=iid, type=type_, severity=severity, source=source,
         geo_code=geo, geo_name=geo_name, period=period, rule=rule,
-        explanation=explanation, suggestion=suggestion,
+        explanation=rendered.explanation, suggestion=rendered.suggestion,
         rows=rows or [], detail=detail or {},
+        template_id=rendered.template_id, message_key=rendered.message_key,
+        origin=origin, ai=ai,
     )
 
 
@@ -94,6 +110,55 @@ def _rows_for(df: pd.DataFrame, source: str, limit: int = 20) -> list[dict]:
     return [ingest.evidence(row._asdict(), source) for row in df.head(limit).itertuples()]
 
 
+def _merge_issues(issues: list[Issue]) -> list[Issue]:
+    """Gộp cùng issue key (rules + AI) và giữ một hàng gốc duy nhất."""
+    merged: dict[str, Issue] = {}
+    for issue in issues:
+        current = merged.get(issue.id)
+        if current is None:
+            merged[issue.id] = issue
+            continue
+        seen = {tuple(sorted(row.items())) for row in current.rows}
+        for row in issue.rows:
+            signature = tuple(sorted(row.items()))
+            if signature not in seen:
+                current.rows.append(row)
+                seen.add(signature)
+        if current.origin != issue.origin:
+            current.origin = "rules+ai"
+    return list(merged.values())
+
+
+def _uncertain(a: ingest.Loaded, b: ingest.Loaded) -> list[dict]:
+    out: list[dict] = []
+    for loaded in (a, b):
+        for item in loaded.unmapped:
+            out.append({
+                "source": loaded.source, "row_no": item["row_no"],
+                "geo_raw": item["geo_raw"], "geo_code": None, "geo_name": None,
+                "period": item.get("period"), "value": item.get("value"),
+                "unit": item.get("unit", ""), "reason": "unmapped_geo",
+            })
+        for item in loaded.skipped:
+            out.append({
+                "source": loaded.source, "row_no": item["row_no"],
+                "geo_raw": item["geo_raw"], "geo_code": None, "geo_name": None,
+                "period": item.get("period"), "value": item.get("value"),
+                "unit": item.get("unit", ""), "reason": "unparsed_row",
+            })
+        for row in loaded.df.itertuples():
+            if unit_kind(row.unit) is None:
+                out.append({
+                    "source": loaded.source, "row_no": int(row.row_no),
+                    "geo_raw": row.geo_raw, "geo_code": row.geo_code,
+                    "geo_name": row.geo_name, "period": int(row.period),
+                    "value": float(row.value), "unit": row.unit,
+                    "reason": "unknown_unit",
+                })
+    # Giới hạn payload gửi AI; giữ thứ tự ổn định.
+    return out[:100]
+
+
 def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
            mapping_b: dict, provinces: pd.DataFrame, config: dict | None = None) -> Result:
     cfg = {**DEFAULT_CONFIG, **(config or {})}
@@ -104,7 +169,7 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
     b_kept, b_dups = _dedupe(b)
     issues: list[Issue] = []
 
-    # --- R3: tên địa phương không khớp, nhưng có thể đoán gần đúng ---
+    # --- R3: tên địa phương không khớp ---
     for loaded in (a, b):
         groups: dict[str, list[dict]] = {}
         for item in loaded.unmapped:
@@ -113,16 +178,18 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
             name = items[0]["geo_raw"]
             hint, score = index.suggest(name)
             rows = [{"Nguồn": loaded.source, "Dòng": it["row_no"],
-                     "Địa phương (gốc)": it["geo_raw"], "Kỳ": "", "Giá trị (gốc)": "",
-                     "Đơn vị (gốc)": ""} for it in items]
+                     "Địa phương (gốc)": it["geo_raw"], "Kỳ": "",
+                     "Giá trị (gốc)": "", "Đơn vị (gốc)": ""} for it in items]
             suggestion = (
                 f"Khớp tay với '{hint}' (độ giống {score:.0%}) rồi chạy lại."
                 if hint else "Bổ sung địa phương vào provinces.csv hoặc sửa tên trong bảng."
             )
             issues.append(_issue(
                 "key_mismatch", "high", loaded.source, None, None, None, "R3",
-                f"Không nhận diện được địa phương '{name}' ({len(items)} dòng).",
-                suggestion, rows, {"geo_raw": name, "score": score}, extra=key,
+                "key_mismatch_unmapped",
+                {"name": name, "count": len(items)},
+                rows, {"geo_raw": name, "score": score},
+                extra=key,
             ))
 
     # Tên khớp mờ: vẫn ghép được nhưng phải cảnh báo để người duyệt xác nhận.
@@ -132,9 +199,10 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
             issues.append(_issue(
                 "key_mismatch", "medium", loaded.source, item["geo_code"],
                 index.name_by_code[item["geo_code"]], item["period"], "R3",
-                f"Tên '{item['geo_raw']}' không khớp chính xác, đã ghép mờ thành "
-                f"'{index.name_by_code[item['geo_code']]}' (độ giống {item['score']:.0%}).",
-                "Xác nhận lại tên địa phương trong nguồn gốc.",
+                "key_mismatch_fuzzy",
+                {"geo_raw": item["geo_raw"],
+                 "geo_name": index.name_by_code[item["geo_code"]],
+                 "score_pct": catalog.fmt_pct(item["score"])},
                 _rows_for(row_df, loaded.source),
                 {"geo_raw": item["geo_raw"], "score": item["score"]},
             ))
@@ -144,12 +212,13 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
         for (geo, period), group in dups.groupby(["geo_code", "period"]):
             origin = kept[(kept.geo_code == geo) & (kept.period == period)]
             rows = _rows_for(pd.concat([origin, group]), source)
+            first_row = int(origin.iloc[0].row_no)
             issues.append(_issue(
                 "duplicate_key", "medium", source, geo,
                 index.name_by_code[geo], int(period), "R4",
-                f"Khoá ({geo}, {int(period)}) xuất hiện {len(group) + 1} lần; "
-                f"đang dùng dòng đầu tiên (dòng {int(origin.iloc[0].row_no)}).",
-                "Xác nhận bản ghi đúng; loại bỏ hoặc đánh dấu bản trùng.",
+                "duplicate_key",
+                {"geo_code": geo, "period": int(period),
+                 "copies": len(group) + 1, "first_row": first_row},
                 rows, {"copies": len(group) + 1},
             ))
 
@@ -161,26 +230,47 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
     if kind_a is None or kind_b is None:
         issues.append(_issue(
             "unit_mismatch", "medium", "AB", None, None, None, "R2",
-            f"Không nhận diện được đơn vị: A='{units_a}', B='{units_b}'.",
-            "Khai báo đơn vị rõ ràng (% hoặc tỉ lệ 0–1) trước khi ghép.",
+            "unit_mismatch_unknown",
+            {"unit_a": units_a, "unit_b": units_b},
             _rows_for(a_kept, "A", 2) + _rows_for(b_kept, "B", 2),
             {"unit_a": units_a, "unit_b": units_b},
         ))
     elif factor is not None and kind_a != kind_b:
         issues.append(_issue(
             "unit_mismatch", "high", "AB", None, None, None, "R2",
-            f"Đơn vị khác nhau: A='{units_a}', B='{units_b}'. "
-            f"Giá trị A kỳ vọng gấp {factor:g} lần B.",
-            f"Quy đổi B sang đơn vị của A (nhân {factor:g}) trước khi so sánh.",
+            "unit_mismatch_table",
+            {"unit_a": units_a, "unit_b": units_b,
+             "factor": catalog.fmt_num(factor)},
             _rows_for(a_kept, "A", 3) + _rows_for(b_kept, "B", 3),
             {"unit_a": units_a, "unit_b": units_b, "factor": factor},
         ))
 
     joined = a_kept.merge(b_kept, on=["geo_code", "period"], suffixes=("_a", "_b"))
     flagged_geos: set[str] = set()
+
+    # R2b: một dòng có giá trị vượt miền của nhãn đơn vị (fraction > 1).
+    row_hits: dict[str, list[tuple[str, object]]] = {}
+    for loaded in (a_kept, b_kept):
+        for row in loaded.itertuples():
+            if unit_kind(row.unit) == "fraction" and abs(row.value) > 1.0 + 1e-9:
+                row_hits.setdefault(row.geo_code, []).append((loaded.source, row))
+    for geo, hits in sorted(row_hits.items()):
+        source, row = hits[0]
+        flagged_geos.add(geo)
+        rows = _rows_for(a_kept[a_kept.geo_code == geo], "A", 3)
+        rows += _rows_for(b_kept[b_kept.geo_code == geo], "B", 3)
+        issues.append(_issue(
+            "unit_mismatch", "high", "AB", geo, index.name_by_code[geo], None,
+            "R2", "unit_mismatch_geo_row",
+            {"geo_name": index.name_by_code[geo],
+             "value": catalog.fmt_num(row.value), "unit": row.unit},
+            rows, {"value": row.value, "unit": row.unit, "rows": len(hits)},
+        ))
+
+    # R2 mức địa phương: so trung vị A/B với hệ số kỳ vọng.
     if factor is not None and len(joined):
         for geo, group in joined.groupby("geo_code"):
-            if len(group) < 2:
+            if geo in flagged_geos or len(group) < 2:
                 continue
             median_a = float(group.value_a.median())
             median_b = float(group.value_b.median())
@@ -193,15 +283,15 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
                 rows += _rows_for(b_kept[b_kept.geo_code == geo], "B", 4)
                 issues.append(_issue(
                     "unit_mismatch", "high", "AB", geo, index.name_by_code[geo], None,
-                    "R2",
-                    f"Tỉ lệ giá trị A/B của {index.name_by_code[geo]} là {ratio:.3g}, "
-                    f"trong khi kỳ vọng {factor:g} theo đơn vị. Có thể một nguồn "
-                    f"dùng đơn vị khác cho riêng địa phương này.",
-                    "Kiểm tra lại đơn vị từng dòng của địa phương trước khi quy đổi.",
+                    "R2", "unit_mismatch_geo_ratio",
+                    {"geo_name": index.name_by_code[geo],
+                     "ratio": catalog.fmt_num(ratio),
+                     "factor": catalog.fmt_num(factor)},
                     rows, {"ratio": round(ratio, 4), "expected": factor},
                 ))
 
     # --- R5: giá trị vô lý (bỏ qua địa phương đã bị nghi lệch đơn vị) ---
+    implausible_geos: set[str] = set()
     for loaded, kind, source in ((a_kept, kind_a, "A"), (b_kept, kind_b, "B")):
         bnd = bounds(kind)
         if bnd is None:
@@ -212,15 +302,78 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
                 continue
             if lo <= row.value <= hi:
                 continue
+            implausible_geos.add(row.geo_code)
             issues.append(_issue(
                 "implausible_value", "high", source, row.geo_code,
                 index.name_by_code[row.geo_code], int(row.period), "R5",
-                f"Giá trị {row.value:g} nằm ngoài khoảng [{lo:g}, {hi:g}] của đơn vị "
-                f"'{row.unit}'.",
-                "Đối chiếu lại số gốc; có thể nhập sai dấu thập phân hoặc sai đơn vị.",
+                "implausible_value",
+                {"value": catalog.fmt_num(row.value), "lo": catalog.fmt_num(lo),
+                 "hi": catalog.fmt_num(hi), "unit": row.unit},
                 [ingest.evidence(row._asdict(), source)],
                 {"value": row.value, "bounds": [lo, hi]},
             ))
+
+    # --- R9: lệch giá trị giữa hai nguồn cùng đơn vị (revision/mismatch) ---
+    mismatch_geos: set[str] = set()
+    if (kind_a is not None and kind_a == kind_b and factor == 1.0
+            and len(joined)):
+        for item in trend.cross_source_flags(
+            joined, factor, cfg["value_tol"], flagged_geos | implausible_geos
+        ):
+            geo = item["geo_code"]
+            mismatch_geos.add(geo)
+            issues.append(_issue(
+                "value_mismatch", "high", "AB", geo, index.name_by_code[geo],
+                item["period"], "R9", "value_mismatch",
+                {"geo_name": index.name_by_code[geo],
+                 "period": item["period"],
+                 "value_a": catalog.fmt_num(item["value_a"]),
+                 "value_b": catalog.fmt_num(item["value_b"]),
+                 "expected_a": catalog.fmt_num(item["expected_a"]),
+                 "diff_pct": catalog.fmt_pct(item["diff"]),
+                 "tol_pct": catalog.fmt_pct(cfg["value_tol"])},
+                _rows_for(a_kept[(a_kept.geo_code == geo)
+                                 & (a_kept.period == item["period"])], "A")
+                + _rows_for(b_kept[(b_kept.geo_code == geo)
+                                   & (b_kept.period == item["period"])], "B"),
+                {"diff": round(item["diff"], 4),
+                 "expected_a": round(item["expected_a"], 4)},
+            ))
+
+    # --- R8: lệch xu hướng trong từng nguồn (chỉ khi hai nguồn cùng đơn vị) ---
+    if kind_a is not None and kind_a == kind_b:
+        min_abs = 10.0 if kind_a == "percent" else 0.10
+        skip = flagged_geos | implausible_geos | mismatch_geos
+        for frame, source in ((a_kept, "A"), (b_kept, "B")):
+            for geo in sorted(set(frame.geo_code)):
+                if geo in skip:
+                    continue
+                points = []
+                seen: set[int] = set()
+                for row in frame[frame.geo_code == geo].itertuples():
+                    period = int(row.period)
+                    if period in seen:
+                        continue
+                    seen.add(period)
+                    points.append((period, float(row.value)))
+                for item in trend.robust_flags(
+                    points, cfg["trend_min_points"], cfg["trend_z"], min_abs
+                ):
+                    issues.append(_issue(
+                        "trend_deviation", "high", source, geo,
+                        index.name_by_code[geo], item["period"], "R8",
+                        "trend_deviation",
+                        {"geo_name": index.name_by_code[geo],
+                         "period": item["period"],
+                         "value": catalog.fmt_num(item["value"]),
+                         "expected": catalog.fmt_num(item["expected"]),
+                         "residual": catalog.fmt_num(item["residual"])},
+                        _rows_for(frame[(frame.geo_code == geo)
+                                        & (frame.period == item["period"])],
+                                  source),
+                        {"residual": round(item["residual"], 4),
+                         "z": round(item["z"], 2)},
+                    ))
 
     # --- R1: thiếu kỳ bên trong khoảng đã quan sát của từng nguồn ---
     a_geos, b_geos = set(a_kept.geo_code), set(b_kept.geo_code)
@@ -236,15 +389,16 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
                 evidence = other[(other.geo_code == geo) & (other.period == period)]
                 if evidence.empty:
                     continue  # cả hai nguồn cùng thiếu: không đủ căn cứ để quy lỗi
+                counterpart = "B" if source == "A" else "A"
                 issues.append(_issue(
                     "missing_period", "medium", source, geo,
                     index.name_by_code[geo], int(period), "R1",
-                    f"Nguồn {source} không có kỳ {period} cho "
-                    f"{index.name_by_code[geo]}, trong khi nguồn "
-                    f"{'B' if source == 'A' else 'A'} có.",
-                    "Bổ sung kỳ còn thiếu hoặc đánh dấu 'không có số liệu' có kiểm soát.",
-                    _rows_for(evidence, "B" if source == "A" else "A"),
-                    {"counterpart": "B" if source == "A" else "A"},
+                    "missing_period",
+                    {"source": source, "period": int(period),
+                     "geo_name": index.name_by_code[geo],
+                     "counterpart": counterpart},
+                    _rows_for(evidence, counterpart),
+                    {"counterpart": counterpart},
                 ))
 
     # --- R3: địa phương chỉ có ở một nguồn ---
@@ -252,11 +406,12 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
                                            ("B", b_geos - a_geos, b_kept, "A")):
         for geo in sorted(geos):
             rows = _rows_for(df[df.geo_code == geo], source)
+            count = len(df[df.geo_code == geo])
             issues.append(_issue(
-                "key_mismatch", "high", source, geo, index.name_by_code[geo], None, "R3",
-                f"{index.name_by_code[geo]} ({geo}) có {len(df[df.geo_code == geo])} dòng "
-                f"ở nguồn {source} nhưng không có dòng nào ở nguồn {other_source}.",
-                f"Kiểm tra mã/tên địa phương hoặc bổ sung dữ liệu cho nguồn {other_source}.",
+                "key_mismatch", "high", source, geo, index.name_by_code[geo], None,
+                "R3", "key_mismatch_one_sided",
+                {"geo_name": index.name_by_code[geo], "geo_code": geo,
+                 "count": count, "source": source, "other_source": other_source},
                 rows, {"present_in": source},
             ))
 
@@ -276,6 +431,7 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
                           "a_periods": len(own), "b_periods": overlap,
                           "note": f"Chỉ ghép được {overlap}/{len(own)} kỳ"})
 
+    issues = _merge_issues(issues)
     issues.sort(key=lambda i: (SEVERITY_ORDER.get(i.severity, 9), i.rule, i.id))
     stats = {
         "rows_a": len(a_kept), "rows_b": len(b_kept),
@@ -286,7 +442,9 @@ def detect(raw_a: pd.DataFrame, mapping_a: dict, raw_b: pd.DataFrame,
         "geo_b_periods": {g: int(n) for g, n in
                           b_kept.groupby("geo_code").period.nunique().items()},
         "geo_names": dict(index.name_by_code),
+        "flagged_geos": sorted(flagged_geos),
     }
     return Result(issues=issues, notes=notes, stats=stats,
                   units={"unit_a": units_a, "unit_b": units_b,
-                         "kind_a": kind_a, "kind_b": kind_b, "factor": factor})
+                         "kind_a": kind_a, "kind_b": kind_b, "factor": factor},
+                  uncertain=_uncertain(a, b))

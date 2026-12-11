@@ -16,7 +16,7 @@ Số liệu dưới đây lấy từ `data/` (bộ 16 nhãn) và `benchmark/` (b
 | Hệ thống làm gì? | Ghép hai bảng SDG 17.8.1 theo `(địa phương, kỳ)`, phát hiện lỗi ghép, phân loại, hiện hàng gốc để người duyệt |
 | AI làm gì? | Nhận định lại ứng viên, giải thích có dẫn chứng; **không** phát hiện số học, **không** viết câu thông báo, **không** tự sửa |
 | Một lỗi có mấy thông báo? | Một. Mọi câu chữ đi qua `qa/catalog.py`, có `message_key` |
-| Bằng chứng đánh giá? | 38 unit test + 16 nhãn regression + 200 case benchmark tiêm lỗi + ablation A/B/C/D + human eval 20×3 |
+| Bằng chứng đánh giá? | 40 unit test + 16 nhãn regression + 200 case benchmark tiêm lỗi + ablation A/B/C/D + human eval 20×3 |
 | Demo chính? | `source_a.csv` dùng `%`, `source_b.csv` dùng `tỉ lệ` → 16 cảnh báo, 117 cặp ghép được |
 
 ---
@@ -189,7 +189,7 @@ flowchart TD
 | Tab 3 · công bằng / an toàn / 4 biến thể | Đánh giá | `evaluate.fairness/safety/robustness` |
 | Tab 3 · bảng ablation | Đánh giá | Đọc `benchmark/results_*.json` |
 | Tab 4 · manifest + nhật ký + tải JSON | F4 | `audit.build_manifest/build_export` |
-| Tab 5 · chọn mục, hover thuật ngữ, tải md | Tra cứu | `qa/doc_ui.py`, `qa/glossary.py` |
+| Tab 5 · chọn mục, hover thuật ngữ, tải md | Tra cứu | `qa/ui/doc_ui.py`, `qa/ui/glossary.py` |
 
 ### 3.3 Một cảnh báo được tạo ra như thế nào
 
@@ -214,7 +214,7 @@ sửa tài liệu là tab cập nhật ngay, không có hai nguồn sự thật.
 |---|---|
 | 4 nút vào nhanh | Demo 5 phút · Hiểu một cảnh báo · Đo RAI · Tra thuật ngữ |
 | Thanh mục | Chọn 1 trong 8 mục; mục có ≥3 mục con thì hiện thêm thanh mục con |
-| Gạch chân chấm | Hover để xem định nghĩa tên file, khoá, thuật ngữ (`qa/glossary.py`) |
+| Gạch chân chấm | Hover để xem định nghĩa tên file, khoá, thuật ngữ (`qa/ui/glossary.py`) |
 | Bảng | Tiêu đề cột có icon ⓘ: hover để đọc nghĩa; bảng dài cuộn trong khung |
 | Tải bản đầy đủ | Tải md gốc + phụ lục thuật ngữ sinh từ code |
 
@@ -383,7 +383,7 @@ Kết quả demo: 4/4 đạt. Đây là kiểm thử biến thể trong bộ nh�
 
 ```mermaid
 flowchart LR
-    L1["Mức 1<br/>38 unit test"] --> L2["Mức 2<br/>16 nhãn regression"]
+    L1["Mức 1<br/>40 unit test"] --> L2["Mức 2<br/>16 nhãn regression"]
     L2 --> L3["Mức 3<br/>200 case tiêm lỗi<br/>+ ablation A/B/C/D"]
     L3 --> L4["Mức 4<br/>human eval 20×3"]
     L4 --> RPT["Báo cáo:<br/>P/R/F1 + CI + McNemar<br/>+ điểm giải thích"]
@@ -391,7 +391,7 @@ flowchart LR
 
 | Mức | Câu hỏi | Công cụ | Kết quả kỳ vọng |
 |---|---|---|---|
-| 1 | Code có đúng hợp đồng? | `unittest discover` | 38/38 pass |
+| 1 | Code có đúng hợp đồng? | `unittest discover` | 40/40 pass |
 | 2 | Rule có bắt đúng 16 lỗi đã biết? | `evaluate.score` | 16/16, không báo nhầm |
 | 3 | Có tổng quát hoá trên mutation mới? AI/RAG có giúp? | `scripts/run_ablation.py` | P/R/F1 + CI; quyết định RAG |
 | 4 | Giải thích có tốt hơn khi có AI/KB? | `scripts/make_human_eval.py` | mean ± SD theo 4 rubric |
@@ -463,8 +463,9 @@ qa/
   metrics.py               P/R/F1, consistency, bootstrap, McNemar
   evaluate.py              16 nhãn: P/R, công bằng, an toàn, chống chịu
   audit.py                 manifest + export
-  glossary.py              thuật ngữ cho tooltip tab 5
-  doc_ui.py                render tài liệu trong tab 5
+  ui/
+    glossary.py            thuật ngữ cho tooltip tab 5
+    doc_ui.py              render tài liệu trong tab 5
 knowledge/                 KB soạn tay từ Extended Report 2026
 scripts/
   make_data.py             build_clean + apply_errors
@@ -472,7 +473,7 @@ scripts/
   make_human_eval.py       bảng chấm mù 20×3
 benchmark/                 cases_*.jsonl, results_*.json
 data/                      source_a.csv, source_b.csv, labels.json, provinces.csv
-tests/                     38 test
+tests/                     40 test
 ```
 
 ### 7.3 Giới hạn cần nói khi bảo vệ

@@ -3,7 +3,7 @@
 Nội dung là **nguyên văn** file markdown — không có bản sao thứ hai. Parser chia
 theo `##`/`###`/`####`, biến bảng thành dataframe (hover tiêu đề cột để đọc
 định nghĩa), sơ đồ Mermaid thành khung riêng, và gắn tooltip cho tên file /
-khoá / thuật ngữ chuyên ngành đã có trong qa/glossary.py.
+khoá / thuật ngữ chuyên ngành đã có trong qa/ui/glossary.py.
 """
 
 from __future__ import annotations
@@ -19,7 +19,8 @@ from streamlit.components.v1 import html as st_html
 
 from . import glossary
 
-DOC_PATH = Path(__file__).resolve().parent.parent / "docs" / "HE_THONG_VA_DANH_GIA_RAI.md"
+ROOT = Path(__file__).resolve().parents[2]
+DOC_PATH = ROOT / "docs" / "HE_THONG_VA_DANH_GIA_RAI.md"
 
 SHORT = {"0": "Tóm tắt", "1": "Kiến trúc", "2": "User flow", "3": "Chức năng",
          "4": "Demo", "5": "RAI", "6": "Truy vết", "7": "Phụ lục"}

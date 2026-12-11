@@ -10,8 +10,9 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from qa import (RULES_VERSION, __version__, ai, audit, benchmark, doc_ui,
-                evaluate, glossary, ingest, privacy, rag, rules)
+from qa import (RULES_VERSION, __version__, ai, audit, benchmark, evaluate,
+                ingest, privacy, rag, rules)
+from qa.ui import doc_ui, glossary
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"

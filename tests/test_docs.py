@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from qa import doc_ui, glossary
+from qa.ui import doc_ui, glossary
 
 _PATHISH = re.compile(r"^[\w./-]+\.(py|json|md|csv)$")
 
@@ -107,7 +107,7 @@ class GlossaryTests(unittest.TestCase):
             self.assertTrue(column and tip)
 
     def test_where_points_to_existing_file(self):
-        root = doc_ui.DOC_PATH.parent.parent
+        root = doc_ui.ROOT
         for term, entry in glossary.TERMS.items():
             token = entry["where"].split("·")[0].strip().split("::")[0]
             if _PATHISH.match(token):

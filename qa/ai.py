@@ -31,6 +31,16 @@ def _load_env() -> dict[str, str]:
     return values
 
 
+def _secrets() -> dict[str, str]:
+    """Streamlit Cloud đặt key ở app Secrets, không có file .env."""
+    try:
+        import streamlit as st
+
+        return {str(k): str(v) for k, v in st.secrets.items()}
+    except Exception:
+        return {}
+
+
 @dataclass
 class AIConfig:
     api_key: str = ""
@@ -41,9 +51,10 @@ class AIConfig:
     @classmethod
     def from_env(cls) -> "AIConfig":
         raw = _load_env()
+        secrets = _secrets()
 
         def pick(name: str, default: str = "") -> str:
-            return os.environ.get(name) or raw.get(name, default)
+            return os.environ.get(name) or secrets.get(name) or raw.get(name, default)
 
         return cls(
             api_key=pick("AI_KEY"),
@@ -269,7 +280,7 @@ def review(issues, uncertain=None, kb_by_issue=None, config: AIConfig | None = N
     cfg = config or AIConfig.from_env()
     if client is None and not cfg.api_key:
         return AIResult(status="offline", model=cfg.model, kb_hash=kb_hash,
-                        errors=["Thiếu AI_KEY trong .env"])
+                        errors=["Thiếu AI_KEY trong .env hoặc Secrets"])
     payload = build_payload(issues, uncertain or [], kb_by_issue or {})
     started = time.time()
     try:

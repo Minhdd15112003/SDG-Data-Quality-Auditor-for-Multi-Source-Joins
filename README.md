@@ -24,15 +24,13 @@ Internet*), phân loại lỗi, và giải thích từng cảnh báo bằng ngu�
 ## Chạy nhanh
 
 ```powershell
-.\run.ps1
-```
-
-Hoặc:
-
-```powershell
 & "$env:LOCALAPPDATA\Python\bin\python.exe" -m pip install -r requirements.txt
 & "$env:LOCALAPPDATA\Python\bin\python.exe" -m streamlit run app.py
 ```
+
+Trên Streamlit Cloud: main file `app.py`, thêm `AI_KEY` / `MODEL_ID` / `AI_API` vào
+**Secrets** (app đọc `st.secrets` khi không có `.env`). Không có key thì AI chạy
+offline, rules vẫn đủ.
 
 Mở http://localhost:8501. Dữ liệu mẫu tự nạp.
 
@@ -173,9 +171,10 @@ theo từng cặp case, rồi mới mở key để diễn giải.
 & "$env:LOCALAPPDATA\Python\bin\python.exe" -m unittest discover -s tests -v
 ```
 
-38 test: 9 test quy tắc cũ (giữ nguyên), catalog/message consistency, benchmark
+40 test: 9 test quy tắc cũ (giữ nguyên), catalog/message consistency, benchmark
 generator + oracle, metrics, validator AI (chặn proposal số học, chặn evidence lạ),
-fallback offline, và 15 test cho tab tài liệu (parse đủ mục, escape HTML, glossary).
+fallback offline, 2 test cấu hình AI (env > Secrets > .env), và 15 test cho tab
+tài liệu (parse đủ mục, escape HTML, glossary).
 
 ## Cấu trúc
 
@@ -193,14 +192,14 @@ qa/benchmark.py           sinh case tiêm lỗi + oracle độc lập
 qa/metrics.py             P/R/F1, consistency, bootstrap CI, McNemar
 qa/evaluate.py            P/R trên 16 nhãn dev, công bằng, an toàn, chống chịu
 qa/audit.py               manifest + export JSON
-qa/glossary.py            thuật ngữ: tooltip hover + mục tra cứu của tab 5
-qa/doc_ui.py              render docs/*.md trong tab 5, chia mục, gắn tooltip
+qa/ui/glossary.py         thuật ngữ: tooltip hover + mục tra cứu của tab 5
+qa/ui/doc_ui.py           render docs/*.md trong tab 5, chia mục, gắn tooltip
 knowledge/                KB soạn tay từ Extended Report 2026 (17.8.1, bẫy ghép)
 scripts/make_data.py      build_clean() + apply_errors() cho bộ 16 nhãn
 scripts/run_ablation.py   harness ablation, có cache AI
 scripts/make_human_eval.py sinh bảng chấm mù
 benchmark/                cases_*.jsonl, results_*.json
-tests/                    38 test unittest
+tests/                    40 test unittest
 ```
 
 ## Giới hạn (không overclaim)

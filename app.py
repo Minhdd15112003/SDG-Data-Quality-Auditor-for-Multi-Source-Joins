@@ -163,6 +163,15 @@ def screen_mapping() -> None:
         st.info("Hãy nạp dữ liệu ở màn hình 1.")
         return
 
+    # Gợi ý AI được áp dụng trước khi tạo widget, vì Streamlit cấm sửa state của widget đã tạo.
+    for side in ("a", "b"):
+        pending = st.session_state.pop(f"pending_map_{side}", None)
+        if pending:
+            st.session_state.mapping[side] = pending["mapping"]
+            st.session_state[f"ai_note_{side}"] = pending
+            for role, column in pending["mapping"].items():
+                st.session_state[f"map_{side}_{role}"] = column
+
     defaults = st.session_state.mapping or {
         side: synonym_suggest([str(c) for c in data[side].columns]) for side in ("a", "b")
     }
@@ -185,8 +194,9 @@ def screen_mapping() -> None:
                 required = role in ("entity_code", "year", "value")
                 options = [""] + headers
                 index_default = options.index(default[role]) if default.get(role) in options else 0
+                extra = {} if f"map_{side}_{role}" in st.session_state else {"index": index_default}
                 chosen[role] = st.selectbox(
-                    f"{role}{' *' if required else ''}", options, index=index_default, key=f"map_{side}_{role}",
+                    f"{role}{' *' if required else ''}", options, key=f"map_{side}_{role}", **extra,
                 )
 
             code_scheme = st.selectbox(
@@ -200,10 +210,7 @@ def screen_mapping() -> None:
             if st.button(f"Gợi ý ánh xạ bằng AI ({side.upper()})"):
                 with st.spinner("Đang hỏi SubQ…"):
                     suggestion = ai.suggest_mapping(headers, _sample_rows(data[side]))
-                st.session_state.mapping[side] = suggestion["mapping"]
-                for role, column in suggestion["mapping"].items():
-                    st.session_state[f"map_{side}_{role}"] = column
-                st.session_state[f"ai_note_{side}"] = suggestion
+                st.session_state[f"pending_map_{side}"] = suggestion
                 st.rerun()
             note = st.session_state.get(f"ai_note_{side}")
             if note:

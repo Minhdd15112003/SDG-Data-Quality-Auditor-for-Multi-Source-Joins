@@ -1,0 +1,185 @@
+# Kiểm tra chất lượng dữ liệu SDG khi ghép nhiều nguồn (SDG 17)
+
+Nguyên mẫu phát hiện lỗi khi ghép hai bảng chỉ số công khai của SDG 17. Phát hiện hoàn toàn bằng
+quy tắc trong code; AI chỉ gợi ý ánh xạ cột và giải thích cảnh báo, không tạo/xóa cảnh báo,
+không sửa dữ liệu và không duyệt thay người.
+
+## Nguồn dữ liệu
+
+| Cặp | Bảng A (UN SDG) | Bảng B (World Bank) | Đơn vị | Mục đích |
+| --- | --- | --- | --- | --- |
+| 1 | `IT_USE_ii99` (17.8.1) | `IT.NET.USER.ZS` | `%` | Đo precision/recall |
+| 2 | `IT_NET_BBND` (17.6.1), mức `ANYS` | `IT.NET.BBND` | `PER_100_POP` vs `COUNT` | Demo chặn so sánh do khác đơn vị |
+
+- UN: `https://unstats.un.org/sdgapi/v1/sdg/Series/Data?seriesCode=<series>&pageSize=1000&page=1`, lặp đến hết trang.
+- World Bank: `https://api.worldbank.org/v2/country/all/indicator/<indicator>?format=json&date=2015:2025&per_page=20000&source=2`.
+- **Lưu ý API World Bank**: thiếu `source=2` thì endpoint dữ liệu trả 502/503 cho `IT.NET.BBND`. Script đã gửi tham số này.
+- M49 được đệm đủ 3 chữ số (`004`) trước khi đổi sang ISO3 bằng `pycountry`. Mã không ánh xạ (chủ yếu là tổng hợp khu vực/thế giới) bị loại khỏi phép ghép và ghi vào manifest.
+- Phía World Bank, các mục có `region.value = "Aggregates"` và dòng không có ISO3 bị loại.
+- Dòng World Bank có `value = null` vẫn giữ trong CSV raw và được coi là thiếu khi kiểm tra kỳ.
+
+### Hai nguồn không độc lập
+
+Cả UN SDG và World Bank đều lấy số liệu Internet/băng rộng từ **ITU**. Hai bảng khớp nhau
+**không chứng minh** dữ liệu đúng; đó chỉ là dấu hiệu hai bản trích xuất đồng bộ.
+
+### Đối chiếu sơ bộ
+
+SDG Extended Report 2026 (Goal 17) nêu năm 2025 khoảng **74%** dân số toàn cầu dùng Internet và
+**20 thuê bao băng rộng cố định trên 100 dân**. API có thể đã cập nhật; nguyên mẫu không ép số liệu cho khớp.
+
+## Cài đặt
+
+Yêu cầu Python 3.11+.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Sao chép `.env.example` thành `.env` và điền khóa AI. Không commit `.env`.
+
+Các biến được nhận (dùng được cả hai cách đặt tên):
+
+| Biến chuẩn | Biến tương thích | Ý nghĩa |
+| --- | --- | --- |
+| `SUBQ_API_KEY` | `AI_KEY` | Khóa API, để trống thì dùng phương án dự phòng |
+| `SUBQ_BASE_URL` | `AI_API` | Mặc định `https://api.subq.ai/v1` |
+| `SUBQ_MODEL` | `MODEL_ID` | Mặc định `subq-savant-1.4` |
+
+Thiếu key hoặc API lỗi (timeout, 429, JSON hỏng) thì ứng dụng vẫn chạy: ánh xạ dùng danh sách
+từ đồng nghĩa, giải thích dùng mẫu tiếng Việt. Kết quả phát hiện không phụ thuộc AI.
+
+## Chạy
+
+```powershell
+# Chạy giao diện
+streamlit run app.py
+
+# Tải lại dữ liệu và ghi manifest (bỏ qua nguồn đã có snapshot)
+python scripts/fetch_data.py
+
+# Chỉ kiểm tra snapshot + SHA-256, không cần mạng
+python scripts/fetch_data.py --check
+
+# Sinh lại báo cáo Responsible AI
+python scripts/run_eval.py
+
+# Chạy test
+python -m pytest -q
+```
+
+Snapshot trong `data/raw/` được commit kèm repo để demo không cần mạng. `data/raw/manifest.json`
+ghi URL, tham số, thời điểm tải, SHA-256, số hàng, giá trị thực tế của các chiều phân tổ, mã
+không ánh xạ và tổng hợp đã loại.
+
+## Giao diện 5 màn hình
+
+1. **Nạp dữ liệu** — chọn cặp mẫu hoặc tải hai CSV; hiện số hàng, SHA-256, kết quả quét riêng tư.
+   File có email/số điện thoại/tên người bị từ chối trước khi xử lý.
+2. **Ánh xạ cột và đơn vị** — gợi ý tự động bằng từ đồng nghĩa hoặc SubQ; người dùng sửa và xác nhận.
+3. **Kết quả** — thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; xem hàng gốc hai nguồn,
+   ngưỡng, bằng chứng, nút giải thích bằng AI; bảng xếp hạng loại `BLOCK`/`MISSING` kèm lý do.
+4. **Duyệt** — bắt buộc tên người duyệt; Xác nhận lỗi / Bỏ qua (bắt buộc lý do) / Cần kiểm tra thêm;
+   xuất danh sách duyệt và bảng ghép có `quality_flag`.
+5. **Đánh giá** — chạy bộ tiêm lỗi seed 101–105, hiện precision/recall, công bằng, chống chịu,
+   riêng tư, an toàn, nhật ký.
+
+**Kịch bản demo 3 phút:** nạp `pair2` → xác nhận ánh xạ → ứng dụng báo `UNIT_DECLARED_MISMATCH`
+(`PER_100_POP` vs `COUNT`) và chặn so sánh → mở một cảnh báo xem hai hàng gốc → ghi quyết định của
+người duyệt → tải CSV và mở nhật ký.
+
+## Quy tắc và ngưỡng
+
+Mọi ngưỡng, mức độ và mô tả nằm trong `config/rules.yaml` kèm `version`; đổi ngưỡng phải tăng version.
+
+| Mã | Nội dung | Mức mặc định |
+| --- | --- | --- |
+| `SCHEMA_COLUMN` | Thiếu cột bắt buộc hoặc cột đổi tên chưa xác nhận ánh xạ | BLOCK |
+| `KEY_UNMAPPED` | Mã địa phương không ánh xạ được sang ISO3 | BLOCK |
+| `KEY_NAME_MISMATCH` | Mã và tên địa phương chỉ hai nước khác nhau | REVIEW |
+| `KEY_FORMAT` | Mã sai định dạng nhưng chuẩn hóa được (khoảng trắng, hoa thường, mất số 0 đầu) | INFO |
+| `KEY_DUPLICATE` | Nhiều dòng cho cùng khóa ghép trong một nguồn | BLOCK |
+| `PERIOD_MISSING_ONE` | Năm có ở một nguồn nhưng không có ở nguồn kia | REVIEW |
+| `PERIOD_GAP_BOTH` | Cả hai nguồn đều thiếu năm nằm giữa các năm đã có | REVIEW |
+| `UNIT_DECLARED_MISMATCH` | Đơn vị khai báo hai nguồn khác nhau hoặc chưa chọn | BLOCK |
+| `UNIT_SCALE_SUSPECT` | Tỷ số lệch đúng bậc 10/100/1000 hoặc % ngoài 0–100 | BLOCK |
+| `VALUE_DIFF` | Chênh lệch vượt ngưỡng và không theo mẫu đổi đơn vị | REVIEW |
+
+Mỗi cảnh báo có `alert_id, rule_id, severity, iso3, year, source_file, source_row, raw_rows,
+evidence, rule_version`. Cảnh báo mức bảng/cột có `iso3=None, year=None`. Khi trùng khóa, dòng
+đầu được giữ để ghép (không nhân dòng), toàn bộ hàng gốc nằm trong `raw_rows`/`evidence`.
+
+## Kết quả đánh giá thật
+
+Sinh bởi `python scripts/run_eval.py`, xem đầy đủ tại `reports/rai_report.md` và `reports/metrics.json`.
+Seed hiệu chỉnh 1–3; seed đánh giá 101–105.
+
+| Nhóm | TP | FP | FN | Precision | Recall |
+| --- | --- | --- | --- | --- | --- |
+| period | 60 | 59 | 0 | 0.504 | 1.000 |
+| unit | 149 | 4 | 1 | 0.974 | 0.993 |
+| key | 60 | 0 | 0 | 1.000 | 1.000 |
+| duplicate | 120 | 0 | 0 | 1.000 | 1.000 |
+| schema | 5 | 0 | 0 | 1.000 | 1.000 |
+| format | 30 | 0 | 0 | 1.000 | 1.000 |
+
+- Công bằng (nhóm đầy đủ dữ liệu cao nhất/thấp nhất): precision 0.869/0.875, recall 0.993/1.000,
+  FPR 0.005/0.006; số khóa 4.125/3.299.
+- An toàn: gắn cờ đủ **223/223** địa phương thiếu số liệu (100%).
+- Giải thích: **126/126** cảnh báo mức dòng truy được về `source_file` + `source_row`.
+- 41 cảnh báo có sẵn trên dữ liệu sạch được báo cáo riêng, không tính TP/FP
+  (`reports/preexisting_alerts_sample.csv`); phần lớn là khoảng trống năm mà cả hai nguồn đều thiếu.
+- **Đọc precision của period:** khi mã bị sửa thành mã không ánh xạ được, quy tắc `PERIOD` cũng báo
+  thiếu năm ở khóa gốc; cảnh báo dây chuyền này bị tính FP cho period theo cách chấm một-nhóm.
+  Đây là lý do precision period thấp hơn hẳn, không phải dương tính giả trên dữ liệu sạch.
+- Bộ tiêm lỗi chỉ tiêm vào khóa nằm trong khoảng năm đánh giá và có giá trị ở cả hai nguồn, để
+  recall đo đúng các ô có thể so sánh được.
+
+## Riêng tư, an toàn và nhật ký
+
+- File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người trước khi phân tích;
+  phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.
+- Chỉ tên cột, tối đa 3 dòng mẫu và bằng chứng cảnh báo được gửi cho AI. Kết quả AI được kiểm tra:
+  cột gợi ý phải tồn tại trong file.
+- CSV xuất chỉ chứa cột cho phép và vô hiệu hóa công thức độc hại (`=`, `+`, `-`, `@`).
+- Nhật ký SQLite `data/audit.sqlite3` chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
+- Cache AI lưu theo hash đầu vào kèm model, thời điểm và phiên bản prompt (`src/ai.py`).
+
+## Cấu trúc
+
+```text
+app.py                 # Streamlit 5 màn hình
+src/
+  keys.py              # M49/ISO2/ISO3 → ISO3, tên → ISO3
+  load.py              # đọc CSV, ánh xạ cột, nạp cặp mẫu
+  normalize.py         # schema chuẩn, parse số/năm/chiều
+  rules.py             # 10 quy tắc + gắn quality_flag
+  merge.py             # outer join, chống nhân dòng
+  privacy.py           # quét PII, xuất CSV an toàn
+  audit.py             # nhật ký SQLite append-only
+  ai.py                # SubQ + dự phòng + cache
+  inject.py            # tiêm lỗi + ground truth
+  evaluate.py          # chấm điểm, công bằng, báo cáo
+config/
+  sources.yaml         # nguồn, chỉ tiêu, đơn vị, mức tổng
+  rules.yaml           # ngưỡng + mức độ + version
+scripts/
+  fetch_data.py        # tải và tạo snapshot
+  run_eval.py          # sinh báo cáo Responsible AI
+data/raw/              # snapshot CSV + manifest
+data/eval/             # bản sao tiêm lỗi theo seed
+reports/               # rai_report.md, metrics.json, mẫu cảnh báo có sẵn
+tests/                 # quy tắc, tiêm lỗi, AI, riêng tư, fetch
+```
+
+## Hạn chế
+
+- UN trả về 2000–2025, World Bank chỉ tải 2015–2025; khoảng so sánh do người dùng chọn.
+- Hai nguồn Internet/băng rộng cùng do ITU cung cấp nên không độc lập.
+- Bộ tiêm lỗi chỉ dựa trên cặp 1 và các kiểu lỗi tổng hợp; chưa bao phủ lỗi ngữ nghĩa của chỉ tiêu.
+- Nhóm công bằng chia theo độ đầy đủ dữ liệu, không theo thu nhập hay vùng địa lý.
+- Một số cảnh báo có sẵn (ví dụ mã WB không phải ISO3) vẫn tồn tại trong dữ liệu nguồn.
+- Chưa có dữ liệu cấp tỉnh/thành; bảng mã địa phương tách riêng để thay thế sau.
+- Chưa đánh giá được tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.

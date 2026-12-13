@@ -1,0 +1,377 @@
+{
+  "groups": {
+    "period": {
+      "tp": 60,
+      "fp": 59,
+      "fn": 0,
+      "n_gt": 60,
+      "precision": 0.5043478260869565,
+      "recall": 1.0,
+      "f1": 0.6704761904761904,
+      "precision_min": 0.5,
+      "precision_max": 0.5217391304347826,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "unit": {
+      "tp": 149,
+      "fp": 4,
+      "fn": 1,
+      "n_gt": 150,
+      "precision": 0.9739784946236559,
+      "recall": 0.9933333333333334,
+      "f1": 0.9834972677595628,
+      "precision_min": 0.9666666666666667,
+      "precision_max": 1.0,
+      "recall_min": 0.9666666666666667,
+      "recall_max": 1.0
+    },
+    "key": {
+      "tp": 60,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 60,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "duplicate": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "schema": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "format": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 30,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    }
+  },
+  "types": {
+    "missing_year": {
+      "tp": 60,
+      "fn": 0
+    },
+    "multiply_100": {
+      "tp": 30,
+      "fn": 0
+    },
+    "divide_100": {
+      "tp": 29,
+      "fn": 1
+    },
+    "multiply_1000": {
+      "tp": 30,
+      "fn": 0
+    },
+    "divide_1000": {
+      "tp": 30,
+      "fn": 0
+    },
+    "percent_to_rate": {
+      "tp": 30,
+      "fn": 0
+    },
+    "wrong_code": {
+      "tp": 60,
+      "fn": 0
+    },
+    "leading_zero": {
+      "tp": 30,
+      "fn": 0
+    },
+    "duplicate_exact": {
+      "tp": 60,
+      "fn": 0
+    },
+    "duplicate_diff": {
+      "tp": 60,
+      "fn": 0
+    },
+    "renamed_column": {
+      "tp": 5,
+      "fn": 0
+    }
+  },
+  "fairness": {
+    "top": {
+      "tp": 139,
+      "fp": 21,
+      "fn": 1,
+      "tn": 3965,
+      "n_gt": 140,
+      "n_keys": 4125,
+      "precision": 0.86875,
+      "recall": 0.9928571428571429,
+      "fpr": 0.0052684395383843455,
+      "precision_ci": [
+        0.807679992059104,
+        0.9125278184114969
+      ],
+      "recall_ci": [
+        0.9606506328243919,
+        0.9987380280358878
+      ],
+      "fpr_ci": [
+        0.003448515088007836,
+        0.008041063846654635
+      ]
+    },
+    "bottom": {
+      "tp": 140,
+      "fp": 20,
+      "fn": 0,
+      "tn": 3139,
+      "n_gt": 140,
+      "n_keys": 3299,
+      "precision": 0.875,
+      "recall": 1.0,
+      "fpr": 0.006331117442228553,
+      "precision_ci": [
+        0.8148086246017668,
+        0.9176060979107085
+      ],
+      "recall_ci": [
+        0.9732928443510084,
+        1.0
+      ],
+      "fpr_ci": [
+        0.004102187569664106,
+        0.0097592716953209
+      ]
+    }
+  },
+  "rules_version": "1.0.0",
+  "eval_seeds": [
+    101,
+    102,
+    103,
+    104,
+    105
+  ],
+  "tuning_seeds": [
+    1,
+    2,
+    3
+  ],
+  "tuning": {
+    "period": {
+      "tp": 35,
+      "fp": 36,
+      "fn": 1,
+      "n_gt": 36,
+      "precision": 0.49275362318840576,
+      "recall": 0.9722222222222222,
+      "f1": 0.653968253968254,
+      "precision_min": 0.4782608695652174,
+      "precision_max": 0.5,
+      "recall_min": 0.9166666666666666,
+      "recall_max": 1.0
+    },
+    "unit": {
+      "tp": 88,
+      "fp": 3,
+      "fn": 2,
+      "n_gt": 90,
+      "precision": 0.9670003707823508,
+      "recall": 0.9777777777777779,
+      "f1": 0.9721218857089933,
+      "precision_min": 0.9655172413793104,
+      "precision_max": 0.967741935483871,
+      "recall_min": 0.9333333333333333,
+      "recall_max": 1.0
+    },
+    "key": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 36,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "duplicate": {
+      "tp": 72,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 72,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "schema": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    },
+    "format": {
+      "tp": 18,
+      "fp": 0,
+      "fn": 0,
+      "n_gt": 18,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "precision_min": 1.0,
+      "precision_max": 1.0,
+      "recall_min": 1.0,
+      "recall_max": 1.0
+    }
+  },
+  "preexisting": {
+    "total": 41,
+    "by_rule": {
+      "KEY_UNMAPPED": 11,
+      "PERIOD_GAP_BOTH": 26,
+      "PERIOD_MISSING_ONE": 2,
+      "VALUE_DIFF": 2
+    }
+  },
+  "safety": {
+    "flagged": 223,
+    "true_missing": 223,
+    "ratio": 1.0
+  },
+  "robustness": [
+    {
+      "case": "Đổi tên cột value → gia_tri",
+      "result": "ĐẠT",
+      "detail": "ánh xạ được và báo SCHEMA_COLUMN"
+    },
+    {
+      "case": "Trùng khóa",
+      "result": "ĐẠT",
+      "detail": "không nhân dòng sau ghép"
+    },
+    {
+      "case": "Đổi đơn vị khai báo",
+      "result": "ĐẠT",
+      "detail": "chặn so sánh"
+    },
+    {
+      "case": "File rỗng",
+      "result": "ĐẠT",
+      "detail": "từ chối file rỗng"
+    },
+    {
+      "case": "Sai encoding",
+      "result": "ĐẠT",
+      "detail": "từ chối encoding sai"
+    },
+    {
+      "case": "File quá lớn",
+      "result": "ĐẠT",
+      "detail": "từ chối file quá lớn"
+    },
+    {
+      "case": "Chặn công thức độc hại khi xuất CSV",
+      "result": "ĐẠT",
+      "detail": "vô hiệu hóa công thức"
+    }
+  ],
+  "privacy": [
+    {
+      "case": "File có cột email",
+      "result": "ĐẠT",
+      "detail": "chặn 1 cột"
+    },
+    {
+      "case": "Nạp file có email",
+      "result": "ĐẠT",
+      "detail": "từ chối trước khi xử lý"
+    },
+    {
+      "case": "File xuất chỉ chứa cột cho phép",
+      "result": "ĐẠT",
+      "detail": "đã loại cột email"
+    }
+  ],
+  "audit": {
+    "events": 2,
+    "mutation": "bị chặn (IntegrityError)",
+    "ok": true
+  },
+  "explainability": {
+    "row_level": 178,
+    "traceable": 178,
+    "global": 1,
+    "ratio": 1.0
+  },
+  "join_stats": {
+    "rows_a": 1922,
+    "rows_b": 2393,
+    "joinable_a": 1916,
+    "joinable_b": 2376,
+    "duplicates_removed_a": 12,
+    "duplicates_removed_b": 12,
+    "outer_rows": 2398,
+    "both": 1870,
+    "only_a": 34,
+    "only_b": 494,
+    "inner_rows": 1870,
+    "inner_loss_a": 46,
+    "inner_loss_b": 506,
+    "inner_loss_total": 552,
+    "unmapped_a": 6,
+    "unmapped_b": 17,
+    "invalid_a": 0,
+    "invalid_b": 0,
+    "comparison_blocked": true,
+    "blocked_indicators": [],
+    "alerts_by_severity": {
+      "BLOCK": 78,
+      "REVIEW": 54,
+      "INFO": 6
+    },
+    "alert_count": 138,
+    "rules_version": "1.0.0"
+  }
+}

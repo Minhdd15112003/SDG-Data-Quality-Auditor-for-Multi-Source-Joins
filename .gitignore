@@ -224,3 +224,8 @@ __marimo__/
 # AI caches (không commit)
 benchmark/ai_cache/
 benchmark/human_cache/
+
+# Generated at runtime, do not commit
+data/eval/
+data/audit.sqlite3
+data/ai_cache.json

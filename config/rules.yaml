@@ -1,0 +1,41 @@
+# Ngưỡng và mức độ của bộ phát hiện. Mọi thay đổi phải tăng version.
+version: "1.0.0"
+
+thresholds:
+  # Chênh lệch tuyệt đối cho đơn vị phần trăm (điểm %).
+  value_diff_pct_points: 1.0
+  # Chênh lệch tương đối cho các đơn vị không phải phần trăm.
+  value_diff_relative: 0.05
+  # Tỷ số A/B bị coi là đổi bậc đơn vị nếu gần một trong các hệ số này.
+  scale_factors: [100, 0.01, 1000, 0.001, 1000000]
+  scale_rel_tolerance: 0.05
+  percent_min: 0
+  percent_max: 100
+  # Giới hạn mặc định khi mở file người dùng tải lên (MB).
+  max_file_mb: 20
+  year_min: 2015
+  year_max: 2025
+
+severities:
+  SCHEMA_COLUMN: BLOCK
+  KEY_UNMAPPED: BLOCK
+  KEY_NAME_MISMATCH: REVIEW
+  KEY_FORMAT: INFO
+  KEY_DUPLICATE: BLOCK
+  PERIOD_MISSING_ONE: REVIEW
+  PERIOD_GAP_BOTH: REVIEW
+  UNIT_DECLARED_MISMATCH: BLOCK
+  UNIT_SCALE_SUSPECT: BLOCK
+  VALUE_DIFF: REVIEW
+
+descriptions:
+  SCHEMA_COLUMN: "Thiếu cột bắt buộc hoặc cột bị đổi tên nhưng chưa được người dùng xác nhận ánh xạ."
+  KEY_UNMAPPED: "Mã địa phương không ánh xạ được sang ISO3."
+  KEY_NAME_MISMATCH: "Mã và tên địa phương chỉ hai nơi khác nhau."
+  KEY_FORMAT: "Mã địa phương sai định dạng nhưng chuẩn hóa được (khoảng trắng, hoa thường, mất số 0 đầu)."
+  KEY_DUPLICATE: "Có nhiều hơn một dòng cho cùng khóa ghép trong một nguồn."
+  PERIOD_MISSING_ONE: "Năm có ở một nguồn nhưng không có ở nguồn kia."
+  PERIOD_GAP_BOTH: "Cả hai nguồn đều thiếu năm nằm giữa các năm đã có."
+  UNIT_DECLARED_MISMATCH: "Đơn vị khai báo của hai nguồn khác nhau hoặc chưa được chọn."
+  UNIT_SCALE_SUSPECT: "Tỷ số hai giá trị lệch đúng bậc 10/100/1000 hoặc giá trị phần trăm nằm ngoài 0-100."
+  VALUE_DIFF: "Chênh lệch giữa hai nguồn vượt ngưỡng và không theo mẫu đổi đơn vị."

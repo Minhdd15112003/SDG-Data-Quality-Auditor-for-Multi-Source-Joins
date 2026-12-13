@@ -1,0 +1,69 @@
+# Cấu hình nguồn dữ liệu cho nguyên mẫu SDG DQ.
+# Mọi thay đổi cấu trúc nguồn nên sửa ở đây, không hard-code trong code.
+version: 1
+
+pairs:
+  pair1:
+    label_vi: "Người dùng Internet (% dân số) - cùng đơn vị"
+    indicator: "17.8.1"
+    purpose: "Đo precision/recall trên hai nguồn cùng đơn vị"
+    a:
+      source: un_sdg
+      series: IT_USE_ii99
+    b:
+      source: world_bank
+      indicator: IT.NET.USER.ZS
+    note: "Cả hai nguồn đều lấy số liệu từ ITU nên không độc lập."
+
+  pair2:
+    label_vi: "Băng rộng cố định - khác đơn vị (demo chính)"
+    indicator: "17.6.1"
+    purpose: "Demo chặn so sánh do khác đơn vị"
+    a:
+      source: un_sdg
+      series: IT_NET_BBND
+    b:
+      source: world_bank
+      indicator: IT.NET.BBND
+    note: "UN: thuê bao trên 100 dân; WB: tổng số thuê bao (số tuyệt đối)."
+
+sources:
+  un_sdg:
+    name: "UN SDG Global Database"
+    base_url: "https://unstats.un.org/sdgapi/v1/sdg/Series/Data"
+    page_size: 1000
+    file_pattern: "un_{series_lower}.csv"
+    series:
+      IT_USE_ii99:
+        indicator: "17.8.1"
+        unit: PERCENT
+        # Mức tổng: cả hai giới. Các mức MALE/FEMALE bị loại để không trùng khóa.
+        overall_dimensions:
+          Sex: BOTHSEX
+      IT_NET_BBND:
+        indicator: "17.6.1"
+        unit: PER_100_POP
+        # Mức tổng: mọi tốc độ truy cập. Thiếu bộ lọc này sẽ trùng khóa theo tốc độ.
+        overall_dimensions:
+          Type of speed: ANYS
+
+  world_bank:
+    name: "World Bank Open Data"
+    api_base: "https://api.worldbank.org/v2"
+    date_range: "2015:2025"
+    per_page: 20000
+    # API World Bank trả 502/503 cho một số chỉ tiêu nếu thiếu source=2.
+    source_id: 2
+    country_list_url: "https://api.worldbank.org/v2/country"
+    country_list_per_page: 400
+    aggregate_region: "Aggregates"
+    file_pattern: "wb_{indicator_lower}.csv"
+    indicators:
+      IT.NET.USER.ZS:
+        indicator: "17.8.1"
+        unit: PERCENT
+        unit_label_vi: "phần trăm dân số"
+      IT.NET.BBND:
+        indicator: "17.6.1"
+        unit: COUNT
+        unit_label_vi: "số thuê bao (tuyệt đối)"

@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 import markdown
@@ -26,7 +27,7 @@ PAGES = [
     ("02-kien-truc.md", "02-kien-truc.html", "Kiến trúc"),
     ("03-user-flow.md", "03-user-flow.html", "User flow"),
     ("04-responsible-ai.md", "04-responsible-ai.html", "Responsible AI"),
-    ("InitPrompt.md", "InitPrompt.html", "Đề bài gốc"),
+    ("05-huong-dan-test.md", "05-huong-dan-test.html", "Hướng dẫn test"),
 ]
 
 CSS = """
@@ -184,6 +185,18 @@ def _pager(index: int) -> str:
     return '<div class="pager">' + "".join(links) + "</div>"
 
 
+def _write_bundle() -> Path:
+    """Gói các file Markdown nguồn của site thành một file zip để tải về."""
+    names = [src for src, _, _ in PAGES]
+    target = OUT / "tai-lieu.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name in names:
+            path = DOCS / name
+            if path.exists():
+                bundle.write(path, arcname=name)
+    return target
+
+
 def build() -> list[Path]:
     OUT.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -217,12 +230,14 @@ def build() -> list[Path]:
         written.append(target)
         print(f"[ok] {target.relative_to(ROOT)}")
 
-    leftovers = set()
+    leftover_links = set()
     for target in written:
         for href in re.findall(r'href="([^"#]+?\.md(?:#[^"]*)?)"', target.read_text(encoding="utf-8")):
-            leftovers.add(href)
-    if leftovers:
-        print("[cảnh báo] còn liên kết .md chưa đổi:", ", ".join(sorted(leftovers)))
+            leftover_links.add(href)
+    if leftover_links:
+        print("[cảnh báo] còn liên kết .md chưa đổi:", ", ".join(sorted(leftover_links)))
+    bundle = _write_bundle()
+    print(f"[ok] {bundle.relative_to(ROOT)} ({len(PAGES)} tài liệu)")
     print(f"Xong: {len(written)} trang trong {OUT.relative_to(ROOT)}")
     return written
 

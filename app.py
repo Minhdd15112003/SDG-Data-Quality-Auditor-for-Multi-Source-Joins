@@ -562,6 +562,20 @@ def screen_docs() -> None:
         "<script>window.open('/app/static/index.html', '_blank');</script>",
         unsafe_allow_javascript=True,
     )
+    # cho iframe cao gần bằng màn hình: canh lại padding và đặt chiều cao khung chứa
+    # (Streamlit chỉ tự đo chiều cao với srcdoc, không đo được URL)
+    st.markdown(
+        "<style>"
+        "div[data-testid='stMainBlockContainer']{padding-top:4rem;padding-bottom:1rem;}"
+        "div[data-testid='stElementContainer']:has(iframe[data-testid='stIFrame'])"
+        "{height:calc(100vh - 5rem)!important;}"
+        "iframe[data-testid='stIFrame']{height:100%!important;}"
+        "</style>",
+        unsafe_allow_html=True,
+    )
+    st.sidebar.link_button("Mở tài liệu toàn màn hình", "/app/static/index.html")
+    # trang tự chứa nav + Mermaid; phục vụ bởi server.enableStaticServing (.streamlit/config.toml)
+    st.iframe("/app/static/index.html", height=900, alt="Tài liệu dự án dạng web")
 
 
 PAGES = {

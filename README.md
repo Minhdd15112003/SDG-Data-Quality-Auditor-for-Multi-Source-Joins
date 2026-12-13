@@ -83,6 +83,8 @@ không ánh xạ và tổng hợp đã loại.
   nhánh lỗi, trạng thái phiên.
 - [`docs/04-responsible-ai.md`](docs/04-responsible-ai.md) — cách đo 7 tiêu chí Responsible AI,
   công thức, số liệu thật, cách tái lập và hạn chế.
+- [`docs/05-huong-dan-test.md`](docs/05-huong-dan-test.md) — dữ liệu đầu vào hợp lệ, bộ CSV
+  mẫu gây từng lỗi, tổng hợp loại lỗi bắt được, checklist test trên bản deploy.
 
 Bản web tĩnh của các tài liệu: mở `static/index.html`, hoặc sinh lại bằng
 `python scripts/build_docs.py` (sơ đồ Mermaid cần Internet để tải thư viện). Bản này cũng

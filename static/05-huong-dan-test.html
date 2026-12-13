@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn chuẩn bị dữ liệu và kiểm thử – SDG 17 Data Quality</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6572;
+  --line: #dfe4ea; --accent: #0b6bcb; --accent-soft: #e8f1fb;
+  --code-bg: #f2f4f7; --warn: #8a5a00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65; font-size: 16px;
+}
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: #101a26; color: #cfd8e3; padding: 24px 18px; border-right: 1px solid #0a121b;
+}
+nav.side .brand { font-weight: 700; color: #fff; font-size: 17px; margin-bottom: 4px; }
+nav.side .sub { color: #8fa0b3; font-size: 12.5px; margin-bottom: 20px; }
+nav.side a {
+  display: block; color: #cfd8e3; text-decoration: none; padding: 9px 12px;
+  border-radius: 8px; margin-bottom: 3px; font-size: 14.5px;
+}
+nav.side a:hover { background: #1b2a3a; color: #fff; }
+nav.side a.active { background: var(--accent); color: #fff; font-weight: 600; }
+nav.side .group { color: #7d8ea1; font-size: 11.5px; letter-spacing: .08em;
+  text-transform: uppercase; margin: 20px 12px 8px; }
+main { padding: 40px 48px 80px; }
+article {
+  max-width: 960px; margin: 0 auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 40px 48px;
+  box-shadow: 0 8px 28px rgba(16, 26, 38, .05);
+}
+h1, h2, h3, h4 { line-height: 1.3; }
+h1 { font-size: 30px; margin: 0 0 20px; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 18.5px; margin: 24px 0 8px; }
+h4 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 5px 0; }
+ul li::marker { color: var(--accent); }
+code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 13.5px;
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+pre {
+  background: #0f1720; color: #e6edf3; padding: 16px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--accent-soft); }
+tr:nth-child(even) td { background: #fafbfc; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: #23384f;
+}
+blockquote p { margin: 4px 0; }
+.mermaid {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 18px 0; text-align: center; overflow-x: auto;
+}
+footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.pager { max-width: 960px; margin: 22px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pager a { text-decoration: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.side { position: static; height: auto; }
+  main { padding: 20px 14px 50px; }
+  article { padding: 24px 18px; }
+}
+@media print {
+  nav.side, .pager, footer.note { display: none; }
+  body { background: #fff; }
+  .layout { display: block; }
+  article { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="brand">SDG 17 · Data Quality</div>
+  <div class="sub">Tài liệu đồ án · Responsible AI</div>
+  <div class="group">Tài liệu</div>
+  <a href="index.html">Tổng quan</a>
+  <a href="01-chuc-nang-va-demo.html">Chức năng &amp; demo</a>
+  <a href="02-kien-truc.html">Kiến trúc</a>
+  <a href="03-user-flow.html">User flow</a>
+  <a href="04-responsible-ai.html">Responsible AI</a>
+  <a href="05-huong-dan-test.html" class="active">Hướng dẫn test</a>
+</nav>
+<main>
+<article>
+<h1 id="huong-dan-chuan-bi-du-lieu-va-kiem-thu">Hướng dẫn chuẩn bị dữ liệu và kiểm thử</h1>
+<p>Tài liệu cho người kiểm thử (tester) chạy trên bản web đã deploy. Không cần cài Python,
+không cần đọc code. Số liệu "kết quả mong đợi" lấy từ snapshot đang commit
+(<code>data/raw/manifest.json</code>), có thể lệch nếu dữ liệu nguồn được tải lại.</p>
+<h2 id="1-truoc-khi-bat-au">1. Trước khi bắt đầu</h2>
+<table>
+<thead>
+<tr>
+<th>Điều kiện</th>
+<th>Giá trị</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trình duyệt</td>
+<td>Chrome / Edge / Firefox bản mới (CSS <code>:has()</code> cho màn Tài liệu)</td>
+</tr>
+<tr>
+<td>Định dạng file</td>
+<td>CSV, UTF-8 (có BOM cũng được), hoặc CP1252</td>
+</tr>
+<tr>
+<td>Dung lượng</td>
+<td>tối đa <strong>20 MB</strong> mỗi file</td>
+</tr>
+<tr>
+<td>Số file</td>
+<td>đúng 2 file: nguồn A và nguồn B</td>
+</tr>
+<tr>
+<td>Mạng</td>
+<td>cần khi mở lần đầu; cặp mẫu và AI không bắt buộc mạng (AI chỉ khi có key)</td>
+</tr>
+<tr>
+<td>Dữ liệu</td>
+<td><strong>chỉ dùng dữ liệu công khai hoặc tự tạo</strong>, không dùng dữ liệu cá nhân thật</td>
+</tr>
+</tbody>
+</table>
+<p>Hai cách nạp:</p>
+<ol>
+<li><strong>Cặp mẫu có sẵn</strong> (<code>pair1</code>, <code>pair2</code>) — dùng để kiểm tra hồi quy, số liệu cố định.</li>
+<li><strong>Tải hai file CSV</strong> — dùng để kiểm tra bộ quy tắc với dữ liệu tự tạo.</li>
+</ol>
+<h2 id="2-du-lieu-au-vao-hop-le">2. Dữ liệu đầu vào hợp lệ</h2>
+<p>Mỗi file là một bảng quan sát: mỗi dòng = một địa phương × một năm × một chỉ tiêu.</p>
+<h3 id="21-cot">2.1 Cột</h3>
+<table>
+<thead>
+<tr>
+<th>Vai trò</th>
+<th>Bắt buộc</th>
+<th>Tên cột được tự nhận (không phân biệt hoa thường, <code>_</code>/khoảng trắng)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entity_code</code></td>
+<td><strong>có</strong></td>
+<td><code>entity_code</code>, <code>code</code>, <code>iso3</code>, <code>country_code</code>, <code>ma</code>, <code>geoareacode</code>, <code>countryiso3code</code></td>
+</tr>
+<tr>
+<td><code>year</code></td>
+<td><strong>có</strong></td>
+<td><code>year</code>, <code>nam</code>, <code>time</code>, <code>date</code>, <code>period</code>, <code>timeperiodstart</code></td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td><strong>có</strong></td>
+<td><code>value</code>, <code>gia_tri</code>, <code>giatri</code>, <code>val</code>, <code>so_lieu</code>, <code>obs_value</code></td>
+</tr>
+<tr>
+<td><code>entity_name</code></td>
+<td>không</td>
+<td><code>entity_name</code>, <code>name</code>, <code>country</code>, <code>country_name</code>, <code>ten</code>, <code>geoareaname</code></td>
+</tr>
+<tr>
+<td><code>indicator</code></td>
+<td>không</td>
+<td><code>indicator</code>, <code>chi_tieu</code>, <code>series</code>, <code>indicator_code</code></td>
+</tr>
+<tr>
+<td><code>dimensions</code></td>
+<td>không</td>
+<td><code>dimensions</code>, <code>dimension</code>, <code>phan_to</code></td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td>không</td>
+<td><code>unit</code>, <code>don_vi</code>, <code>units</code></td>
+</tr>
+</tbody>
+</table>
+<p>Thiếu một trong ba cột bắt buộc → màn 2 báo lỗi và <strong>không chạy</strong> kiểm tra.
+Cột lạ vẫn được giữ trong file gốc, chỉ không dùng để ghép.</p>
+<p>Nếu cột giá trị bị đổi tên (ví dụ <code>gia_tri</code>), hệ thống tự gợi ý đúng vai trò <code>value</code>.
+Nếu tên cột hoàn toàn xa lạ (<code>so_01</code>), tester phải chọn tay ở màn 2.</p>
+<h3 id="22-gia-tri">2.2 Giá trị</h3>
+<table>
+<thead>
+<tr>
+<th>Trường</th>
+<th>Cách hiểu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mã địa phương</td>
+<td>Chọn kiểu mã ở màn 2: <code>auto</code>, <code>m49</code>, <code>iso3</code>, <code>iso2</code>. <code>auto</code>: toàn số ≤ 3 chữ số → M49; 3 chữ → ISO3; 2 chữ → ISO2</td>
+</tr>
+<tr>
+<td>M49</td>
+<td><code>4</code>, <code>004</code> đều thành <code>AFG</code>; số 0 đầu bị thiếu chỉ là cảnh báo định dạng (INFO)</td>
+</tr>
+<tr>
+<td>Tên địa phương</td>
+<td>Dùng để đối chiếu mã; hiểu tên tiếng Anh và một số biến thể (<code>Viet Nam</code>, <code>Korea Rep</code>, …)</td>
+</tr>
+<tr>
+<td>Năm</td>
+<td>Số nguyên 1000–3000; <code>2020.0</code> đọc được; <code>2020a</code> là không hợp lệ</td>
+</tr>
+<tr>
+<td>Giá trị</td>
+<td>Số; <code>1 234.5</code> (bỏ khoảng trắng), <code>12,5</code> hiểu là 12.5, <code>1,234.5</code> hiểu là 1234.5; ô trống = thiếu số liệu</td>
+</tr>
+<tr>
+<td>Đơn vị</td>
+<td>Gõ tự do; nên dùng <code>PERCENT</code>, <code>PER_100_POP</code>, <code>COUNT</code>. Để trống → <code>UNIT_UNKNOWN</code></td>
+</tr>
+<tr>
+<td>dimensions</td>
+<td>Chuỗi phân tổ; để trống = mức tổng. Chỉ ghép khi chuỗi giống nhau sau chuẩn hóa</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Điều kiện để so sánh giá trị:</strong> cùng <code>iso3</code>, cùng <code>year</code>, cùng <code>indicator</code>,
+cùng <code>dimensions</code>, và <strong>đơn vị khai báo của hai nguồn phải giống nhau</strong>.</p>
+<p>Ba quan sát "không có lỗi" cần nhớ:</p>
+<ul>
+<li>Dòng có năm hoặc giá trị rỗng <strong>không được ghép</strong> và không tự sinh cảnh báo riêng.
+  Hệ quả: đừng dùng dòng rỗng để test cảnh báo; hãy dùng số liệu thật.</li>
+<li>Một năm chỉ có ở một nguồn và ô giá trị rỗng vẫn bị coi là <strong>thiếu năm</strong>.</li>
+<li>Cùng một giá trị ở hai nguồn → không cảnh báo (đây là ca bẫy <code>trap_*</code> khi đánh giá).</li>
+</ul>
+<h3 id="23-du-lieu-bi-tu-choi-ngay">2.3 Dữ liệu bị từ chối ngay</h3>
+<table>
+<thead>
+<tr>
+<th>Trường hợp</th>
+<th>Phản hồi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cột hoặc ô chứa email</td>
+<td>Từ chối file, liệt kê cột, không parse, không gọi AI</td>
+</tr>
+<tr>
+<td>Cột tên chứa <code>phone</code>, <code>điện thoại</code>, <code>mobile</code>, <code>hotline</code>… và có số</td>
+<td>Từ chối</td>
+</tr>
+<tr>
+<td>Cột <code>cccd</code>, <code>cmnd</code>, <code>passport</code>, <code>national id</code> có 9/12 chữ số</td>
+<td>Từ chối</td>
+</tr>
+<tr>
+<td>Cột <code>dob</code>, <code>ngày sinh</code>, <code>birth</code></td>
+<td>Từ chối</td>
+</tr>
+<tr>
+<td>Cột <code>ho_ten</code>, <code>full_name</code>, <code>first_name</code>, <code>contact_name</code></td>
+<td>Từ chối</td>
+</tr>
+<tr>
+<td>File rỗng / sai encoding / quá 20 MB</td>
+<td>Báo lỗi tương ứng, không nạp</td>
+</tr>
+</tbody>
+</table>
+<p>Tên cột an toàn: <code>entity_code</code>, <code>entity_name</code>, <code>year</code>, <code>value</code>, <code>unit</code>, <code>indicator</code>,
+<code>dimensions</code>.</p>
+<h2 id="3-bo-du-lieu-nho-e-gay-tung-loi">3. Bộ dữ liệu nhỏ để gây từng lỗi</h2>
+<p>Dùng chung header, mỗi bảng 1–3 dòng, cùng <code>indicator</code> giả định <code>X</code>:</p>
+<pre><code class="language-csv">entity_code,entity_name,year,value,unit,indicator
+AFG,Afghanistan,2020,20,PERCENT,X
+</code></pre>
+<p>Chép bảng dưới vào A.csv / B.csv rồi chọn "Tải hai file CSV". Cột <code>year</code> để trong
+khoảng so sánh mặc định 2015–2025.</p>
+<table>
+<thead>
+<tr>
+<th>Muốn thấy</th>
+<th>A.csv</th>
+<th>B.csv</th>
+<th>Cảnh báo mong đợi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lệch giá trị</td>
+<td><code>AFG,Afghanistan,2020,20,PERCENT,X</code></td>
+<td><code>AFG,Afghanistan,2020,25,PERCENT,X</code></td>
+<td><code>VALUE_DIFF</code> (REVIEW), lệch 5 điểm % &gt; 1</td>
+</tr>
+<tr>
+<td>Nghi sai bậc</td>
+<td><code>...,2020,20,...</code></td>
+<td><code>...,2020,0.2,...</code></td>
+<td><code>UNIT_SCALE_SUSPECT</code> (BLOCK), tỷ số 100</td>
+</tr>
+<tr>
+<td>% ngoài 0–100</td>
+<td><code>...,2020,250,PERCENT,X</code></td>
+<td><code>...,2020,2.5,PERCENT,X</code></td>
+<td><code>UNIT_SCALE_SUSPECT</code> (BLOCK), lý do <code>percent_out_of_range</code></td>
+</tr>
+<tr>
+<td>Khác đơn vị khai báo</td>
+<td><code>...,2020,20,PER_100_POP,X</code></td>
+<td><code>...,2020,20,COUNT,X</code></td>
+<td><code>UNIT_DECLARED_MISMATCH</code> (BLOCK), banner chặn so sánh, <strong>không</strong> có <code>VALUE_DIFF</code></td>
+</tr>
+<tr>
+<td>Thiếu năm ở một nguồn</td>
+<td>3 dòng 2019/2020/2021</td>
+<td>chỉ 2019 và 2021</td>
+<td><code>PERIOD_MISSING_ONE</code> (REVIEW) cho năm 2020</td>
+</tr>
+<tr>
+<td>Cả hai đều thiếu năm</td>
+<td>2019, 2021</td>
+<td>2019, 2021</td>
+<td><code>PERIOD_GAP_BOTH</code> (REVIEW) cho năm 2020</td>
+</tr>
+<tr>
+<td>Mã không ánh xạ</td>
+<td><code>999,Unknown,2020,10,PERCENT,X</code></td>
+<td><code>AFG,Afghanistan,2020,10,PERCENT,X</code></td>
+<td><code>KEY_UNMAPPED</code> (BLOCK) trên A</td>
+</tr>
+<tr>
+<td>Mã và tên lệch</td>
+<td><code>AFG,Pakistan,2020,10,PERCENT,X</code></td>
+<td><code>AFG,Afghanistan,2020,10,PERCENT,X</code></td>
+<td><code>KEY_NAME_MISMATCH</code> (REVIEW)</td>
+</tr>
+<tr>
+<td>Mã sai định dạng</td>
+<td><code>afg,Afghanistan,2020,10,PERCENT,X</code></td>
+<td><code>AFG,Afghanistan,2020,10,PERCENT,X</code></td>
+<td><code>KEY_FORMAT</code> (INFO), ghi chú "sai hoa thường"</td>
+</tr>
+<tr>
+<td>Mất số 0 đầu M49</td>
+<td><code>4,Afghanistan,2020,10,PERCENT,X</code></td>
+<td><code>AFG,Afghanistan,2020,10,PERCENT,X</code></td>
+<td>Ghép được, <code>KEY_FORMAT</code> (INFO) "mất số 0 đầu"</td>
+</tr>
+<tr>
+<td>Trùng khóa</td>
+<td>hai dòng giống nhau <code>AFG,Afghanistan,2020,10,PERCENT,X</code></td>
+<td>một dòng</td>
+<td><code>KEY_DUPLICATE</code> (BLOCK); bảng ghép vẫn 1 dòng, không nhân đôi</td>
+</tr>
+<tr>
+<td>Đổi tên cột <code>value</code></td>
+<td>header <code>gia_tri</code> thay <code>value</code></td>
+<td>bình thường</td>
+<td>Không cần chọn tay: gợi ý ánh xạ nhận <code>gia_tri</code>; không sinh cảnh báo nếu đã xác nhận</td>
+</tr>
+<tr>
+<td>Thiếu cột bắt buộc</td>
+<td>bỏ hẳn cột <code>year</code></td>
+<td>bình thường</td>
+<td>Màn 2 báo "thiếu ánh xạ bắt buộc" và chặn; <strong>không</strong> sinh cảnh báo trong bảng kết quả</td>
+</tr>
+</tbody>
+</table>
+<p>Lưu ý riêng <code>SCHEMA_COLUMN</code>: quy tắc có trong bộ phát hiện và trong bộ đánh giá, nhưng
+giao diện hiện <strong>chặn sớm</strong> khi thiếu cột nên tester sẽ thấy thông báo lỗi ở màn 2, không
+thấy dòng cảnh báo. Đây là hành vi đúng theo thiết kế, không phải lỗi.</p>
+<p>Nếu muốn mọi cảnh báo im lặng (dữ liệu sạch), dùng hai bảng giống nhau hoàn toàn trong
+cùng khoảng năm, cùng đơn vị, cùng giá trị.</p>
+<h2 id="4-du-an-bat-uoc-bao-nhieu-loai-loi">4. Dự án bắt được bao nhiêu loại lỗi</h2>
+<h3 id="41-tren-giao-dien-10-quy-tac">4.1 Trên giao diện: 10 quy tắc</h3>
+<table>
+<thead>
+<tr>
+<th>Nhóm</th>
+<th>Quy tắc</th>
+<th>Mức</th>
+<th>Điều kiện kích hoạt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cột</td>
+<td><code>SCHEMA_COLUMN</code></td>
+<td>BLOCK</td>
+<td>thiếu cột bắt buộc / chưa xác nhận ánh xạ (giao diện chặn trước)</td>
+</tr>
+<tr>
+<td>Khóa</td>
+<td><code>KEY_UNMAPPED</code></td>
+<td>BLOCK</td>
+<td>mã không đổi được sang ISO3</td>
+</tr>
+<tr>
+<td>Khóa</td>
+<td><code>KEY_NAME_MISMATCH</code></td>
+<td>REVIEW</td>
+<td>mã và tên trỏ về hai quốc gia khác nhau</td>
+</tr>
+<tr>
+<td>Khóa</td>
+<td><code>KEY_FORMAT</code></td>
+<td>INFO</td>
+<td>mã chuẩn hóa được nhưng sai dạng (hoa thường, khoảng trắng, mất số 0)</td>
+</tr>
+<tr>
+<td>Khóa</td>
+<td><code>KEY_DUPLICATE</code></td>
+<td>BLOCK</td>
+<td>&gt; 1 dòng cùng <code>(iso3, year, indicator, dimensions)</code> trong một nguồn</td>
+</tr>
+<tr>
+<td>Kỳ</td>
+<td><code>PERIOD_MISSING_ONE</code></td>
+<td>REVIEW</td>
+<td>năm có ở nguồn này, thiếu ở nguồn kia</td>
+</tr>
+<tr>
+<td>Kỳ</td>
+<td><code>PERIOD_GAP_BOTH</code></td>
+<td>REVIEW</td>
+<td>cả hai đều thiếu một năm nằm giữa các năm đã có</td>
+</tr>
+<tr>
+<td>Đơn vị</td>
+<td><code>UNIT_DECLARED_MISMATCH</code></td>
+<td>BLOCK</td>
+<td>đơn vị hai nguồn khác nhau, hoặc có <code>UNIT_UNKNOWN</code></td>
+</tr>
+<tr>
+<td>Đơn vị</td>
+<td><code>UNIT_SCALE_SUSPECT</code></td>
+<td>BLOCK</td>
+<td>tỷ số A/B gần 100, 0.01, 1000, 0.001, 1 000 000 (±5%) hoặc % ngoài 0–100</td>
+</tr>
+<tr>
+<td>Giá trị</td>
+<td><code>VALUE_DIFF</code></td>
+<td>REVIEW</td>
+<td>% lệch &gt; 1 điểm %; đơn vị khác lệch tương đối &gt; 5%</td>
+</tr>
+</tbody>
+</table>
+<p>Ngưỡng nằm trong <code>config/rules.yaml</code> (version 1.0.0):
+<code>value_diff_pct_points: 1.0</code>, <code>value_diff_relative: 0.05</code>,
+<code>scale_factors: [100, 0.01, 1000, 0.001, 1000000]</code>, <code>scale_rel_tolerance: 0.05</code>,
+<code>percent_min/max: 0/100</code>.</p>
+<h3 id="42-trong-bo-anh-gia-12-kieu-loi-3-ca-bay">4.2 Trong bộ đánh giá: 12 kiểu lỗi + 3 ca bẫy</h3>
+<p>12 kiểu tiêm có đáp án (<code>src/inject.py → ERROR_GROUPS</code>), nhóm trong ngoặc:</p>
+<ul>
+<li><code>missing_year</code> (period)</li>
+<li><code>multiply_100</code>, <code>divide_100</code>, <code>multiply_1000</code>, <code>divide_1000</code>, <code>percent_to_rate</code> (unit)</li>
+<li><code>wrong_code</code>, <code>swap_codes</code> (key)</li>
+<li><code>duplicate_exact</code>, <code>duplicate_diff</code> (duplicate)</li>
+<li><code>renamed_column</code> (schema)</li>
+<li><code>leading_zero</code> (format)</li>
+</ul>
+<p>3 ca bẫy cố tình <strong>không</strong> phải lỗi, để đo dương tính giả:</p>
+<ul>
+<li><code>trap_low_percent</code>: hai nguồn cùng 0.5% — giá trị nhỏ nhưng giống nhau.</li>
+<li><code>trap_real_spike</code>: hai nguồn cùng tăng gấp đôi — biến động thật, không phải lỗi.</li>
+<li><code>trap_rounding</code>: một nguồn lệch 0.4 điểm % — dưới ngưỡng 1 điểm %.</li>
+</ul>
+<p>Ngoài ra có 6 nhóm dùng để chấm điểm: <code>period</code>, <code>unit</code>, <code>key</code>, <code>duplicate</code>, <code>schema</code>,
+<code>format</code>.</p>
+<h3 id="43-ngoai-canh-bao-du-lieu">4.3 Ngoài cảnh báo dữ liệu</h3>
+<ul>
+<li>5 nhóm dữ liệu cá nhân bị chặn: email, số điện thoại, số định danh, ngày sinh, tên người.</li>
+<li>4 lỗi nạp file: rỗng, sai encoding, quá 20 MB, thiếu cột bắt buộc.</li>
+<li>7 ca chống chịu trong báo cáo Responsible AI (đổi tên cột, trùng khóa, đổi đơn vị,
+  file rỗng, sai encoding, quá lớn, công thức CSV độc hại).</li>
+</ul>
+<p><strong>Tóm lại:</strong> giao diện hiện 9 loại cảnh báo khả dụng (10 quy tắc, <code>SCHEMA_COLUMN</code> bị chặn
+sớm), bộ đánh giá kiểm 12 kiểu lỗi + 3 bẫy thuộc 6 nhóm, cộng 5 nhóm PII và 4 lỗi nạp file.</p>
+<h2 id="5-ket-qua-mong-oi-tren-ban-deploy">5. Kết quả mong đợi trên bản deploy</h2>
+<p>Nạp cặp mẫu, giữ nguyên khoảng năm 2015–2025:</p>
+<table>
+<thead>
+<tr>
+<th>Chỉ số</th>
+<th>pair1 (<code>17.8.1</code>, cùng đơn vị)</th>
+<th>pair2 (<code>17.6.1</code>, khác đơn vị)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hàng hiển thị ở màn 1</td>
+<td>5.080 (A) / 2.387 (B)</td>
+<td>4.424 (A) / 2.387 (B)</td>
+</tr>
+<tr>
+<td>Tổng cảnh báo</td>
+<td>41</td>
+<td>64</td>
+</tr>
+<tr>
+<td>BLOCK / REVIEW</td>
+<td>11 / 30</td>
+<td>12 / 52</td>
+</tr>
+<tr>
+<td><code>KEY_UNMAPPED</code></td>
+<td>11</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>PERIOD_MISSING_ONE</code></td>
+<td>2</td>
+<td>6</td>
+</tr>
+<tr>
+<td><code>PERIOD_GAP_BOTH</code></td>
+<td>26</td>
+<td>46</td>
+</tr>
+<tr>
+<td><code>VALUE_DIFF</code></td>
+<td>2</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>UNIT_DECLARED_MISMATCH</code></td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Khóa ghép được (cả hai)</td>
+<td>1.894</td>
+<td>1.905</td>
+</tr>
+<tr>
+<td>Dòng mất nếu inner join</td>
+<td>504</td>
+<td>506</td>
+</tr>
+<tr>
+<td>So sánh giá trị bị chặn</td>
+<td>Không</td>
+<td>Có (<code>17.6.1</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Số "khóa ghép được" chỉ tính các năm trong khoảng so sánh; vì vậy nhỏ hơn số hàng ở màn 1.
+Nếu tester đổi khoảng năm, các con số này thay đổi — đó là dự kiến, không phải lỗi.</p>
+<h2 id="6-checklist-kiem-thu-tren-web">6. Checklist kiểm thử trên web</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Bước</th>
+<th>Kết quả đạt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Mở web, chọn màn 1 → <code>pair2</code> → <code>Nạp cặp mẫu</code></td>
+<td>4.424 / 2.387 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Màn 2: xem đơn vị</td>
+<td>A = <code>PER_100_POP</code>, B = <code>COUNT</code>; chưa tích xác nhận thì nút chạy bị khóa</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Bỏ trống một ánh xạ bắt buộc</td>
+<td>Báo lỗi, không chạy</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Tích xác nhận → <code>Chạy kiểm tra chất lượng</code></td>
+<td>64 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1"</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Màn 3: lọc "Đơn vị khai báo khác nhau"</td>
+<td>1 cảnh báo, lý do nêu rõ A/B, hướng xử lý</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Mở một cảnh báo "Thiếu năm ở một nguồn"</td>
+<td>Có "Vì sao cảnh báo này?", hai hàng gốc cạnh nhau, <code>source_file</code> + <code>source_row</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Bấm nút AI khi chưa cấu hình key</td>
+<td>Vẫn có giải thích quy tắc; nút báo dùng phương án dự phòng, không mất dữ liệu</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Màn 4: bỏ trống tên người duyệt</td>
+<td>Báo lỗi bắt buộc</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Chọn "Bỏ qua" mà không nhập lý do</td>
+<td>Báo lỗi bắt buộc lý do</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Nhập tên, chọn "Xác nhận lỗi", ghi</td>
+<td>Bảng đã duyệt có dòng mới, thời điểm UTC</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Tải <code>review_queue.csv</code> và <code>merged_quality.csv</code></td>
+<td>Chỉ có cột cho phép; ô bắt đầu bằng <code>= + - @</code> bị thêm dấu <code>'</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td>Màn 5</td>
+<td>Hiện precision/recall, công bằng, chống chịu, an toàn, giải thích, audit</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Màn 6 → nút "Mở tài liệu toàn màn hình"</td>
+<td>Mở tab mới, không còn khung Streamlit</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Tải file có cột email</td>
+<td>Bị từ chối, không có dữ liệu nào được gửi đi</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Tải file <code>A.csv</code>/<code>B.csv</code> theo mục 3</td>
+<td>Đúng loại cảnh báo như bảng</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-ieu-tester-can-biet-truoc-khi-ket-luan-loi">7. Điều tester cần biết trước khi kết luận lỗi</h2>
+<ul>
+<li><strong>Không có đăng nhập.</strong> Mọi người dùng chung một ứng dụng; danh sách duyệt chỉ nằm trong
+  phiên trình duyệt, tải lại trang là mất phần chưa xuất CSV.</li>
+<li><strong>Nhật ký audit</strong> ghi vào <code>data/audit.sqlite3</code>. Trên nền tảng hosting có ổ đĩa tạm, file
+  này có thể mất khi redeploy; ứng dụng bỏ qua lỗi ghi để không chặn giao diện.</li>
+<li><strong>AI là tùy chọn.</strong> Không có key vẫn dùng đủ 5 màn hình. AI chỉ gợi ý ánh xạ và viết lại
+  giải thích; AI không tạo/xóa cảnh báo, không sửa dữ liệu, không duyệt.</li>
+<li><strong>Không tự sửa dữ liệu.</strong> Dòng lỗi vẫn nằm nguyên trong bảng ghép và trong bằng chứng.</li>
+<li><strong>Cảnh báo có sẵn là đặc điểm nguồn.</strong> <code>KEY_UNMAPPED</code> của WB (11 mã vùng/tổng hợp) và
+  <code>PERIOD_GAP_BOTH</code> (chuỗi năm không liên tục) xuất hiện cả trên dữ liệu sạch.</li>
+<li><strong>Số liệu gốc không được kiểm chứng.</strong> Hệ thống kiểm lỗi khi ghép, không xác nhận con số
+  của UN/WB là đúng.</li>
+<li><strong>Dòng không parse được</strong> (năm/giá trị sai) bị loại khỏi phép ghép mà không có cảnh báo
+  riêng — đây là hạn chế đã biết, không phải lỗi mới.</li>
+<li><strong>Màn Tài liệu</strong> cần <code>.streamlit/config.toml</code> bật <code>server.enableStaticServing</code>; nếu deploy
+  thiếu file này, iframe trắng. Sơ đồ Mermaid cần Internet.</li>
+</ul>
+<h2 id="8-khi-can-kiem-chung-bang-dong-lenh">8. Khi cần kiểm chứng bằng dòng lệnh</h2>
+<pre><code class="language-powershell">python scripts/fetch_data.py --check   # 4 snapshot khớp manifest
+python -m pytest -q                    # 28 test quy tắc, tiêm lỗi, AI, fetch
+python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI
+python scripts/build_docs.py           # sinh lại web tĩnh trong static/
+</code></pre>
+<p>Kỳ vọng hiện tại: <code>--check</code> 4/4 OK, <code>pytest</code> 28 passed, báo cáo có 6 nhóm lỗi,
+an toàn 223/223, giải thích 178/178.</p>
+</article>
+<div class="pager"><a href="04-responsible-ai.html">← Responsible AI</a></div>
+<footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.
+Sơ đồ cần Internet để tải thư viện Mermaid.</footer>
+</main>
+</div>
+
+</body>
+</html>

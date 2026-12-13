@@ -101,12 +101,12 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
   <a href="02-kien-truc.html">Kiến trúc</a>
   <a href="03-user-flow.html">User flow</a>
   <a href="04-responsible-ai.html">Responsible AI</a>
-  <a href="InitPrompt.html">Đề bài gốc</a>
+  <a href="05-huong-dan-test.html">Hướng dẫn test</a>
 </nav>
 <main>
 <article>
 <h1 id="tai-lieu-du-an">Tài liệu dự án</h1>
-<p>Bốn tài liệu, đọc theo thứ tự khi bảo vệ đồ án:</p>
+<p>Năm tài liệu, đọc theo thứ tự khi bảo vệ đồ án:</p>
 <table>
 <thead>
 <tr>
@@ -136,10 +136,19 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 <td>7 tiêu chí Responsible AI: định nghĩa, công thức, code, số liệu thật, cách tái lập, hạn chế</td>
 <td>Trả lời "đánh giá Responsible AI thế nào"</td>
 </tr>
+<tr>
+<td><a href="05-huong-dan-test.html"><code>05-huong-dan-test.md</code></a></td>
+<td>Chuẩn bị dữ liệu, bộ CSV mẫu gây từng lỗi, tổng hợp loại lỗi bắt được, checklist test trên web deploy</td>
+<td>Giao cho tester và đối chiếu kết quả</td>
+</tr>
 </tbody>
 </table>
-<p>Tài liệu gốc của đề bài: <a href="InitPrompt.html"><code>InitPrompt.md</code></a>. Báo cáo sinh tự động:
-<code>reports/rai_report.md</code>, số liệu máy đọc: <code>reports/metrics.json</code>.</p>
+<p>Tài liệu gốc của đề bài nằm trong repo tại <code>docs/InitPrompt.md</code> (không đưa lên web tĩnh).
+Báo cáo sinh tự động: <code>reports/rai_report.md</code>, số liệu máy đọc: <code>reports/metrics.json</code>.</p>
+<h2 id="tai-tai-lieu">Tải tài liệu</h2>
+<p><a href="tai-lieu.zip"><strong>Tải toàn bộ tài liệu (.zip)</strong></a> — 6 file Markdown: <code>README.md</code> và <code>01</code>–<code>05</code>
+(chức năng &amp; demo, kiến trúc, user flow, Responsible AI, hướng dẫn test). Giải nén để đọc
+hoặc sửa bằng editor; bản HTML tương ứng nằm ở menu bên trái.</p>
 <p>Bản web tĩnh: mở <a href="../static/index.html"><code>static/index.html</code></a>, sinh lại bằng
 <code>python scripts/build_docs.py</code>. Bản này cũng được nhúng trong ứng dụng ở màn 6.</p>
 <p>Chạy nhanh:</p>

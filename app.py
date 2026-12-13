@@ -559,7 +559,7 @@ def screen_docs() -> None:
         return
     
     st.html(
-        "<script>window.open('/app/static/index.html', '_blank');</script>",
+        "<script>window.open('https://sdg-data-quality-auditor-for-multi-source-joins.wasmer.app/index.html', '_blank');</script>",
         unsafe_allow_javascript=True,
     )
     # cho iframe cao gần bằng màn hình: canh lại padding và đặt chiều cao khung chứa
@@ -573,9 +573,9 @@ def screen_docs() -> None:
         "</style>",
         unsafe_allow_html=True,
     )
-    st.sidebar.link_button("Mở tài liệu toàn màn hình", "/app/static/index.html")
+    st.sidebar.link_button("Mở tài liệu toàn màn hình", "https://sdg-data-quality-auditor-for-multi-source-joins.wasmer.app/index.html")
     # trang tự chứa nav + Mermaid; phục vụ bởi server.enableStaticServing (.streamlit/config.toml)
-    st.iframe("/app/static/index.html", height=900, alt="Tài liệu dự án dạng web")
+    st.iframe("https://sdg-data-quality-auditor-for-multi-source-joins.wasmer.app/index.html", height=900, alt="Tài liệu dự án dạng web")
 
 
 PAGES = {

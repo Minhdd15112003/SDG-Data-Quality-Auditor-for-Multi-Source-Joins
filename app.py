@@ -20,7 +20,7 @@ from src.load import (  # noqa: E402
     scan_upload, suggest_mapping as synonym_suggest,
 )
 from src.normalize import UNIT_UNKNOWN, normalize_frame  # noqa: E402
-from src.rules import detect_all, load_rules  # noqa: E402
+from src.rules import detect_all, explain_alert_rule, load_rules  # noqa: E402
 
 RULES = load_rules()
 SEVERITIES = ["BLOCK", "REVIEW", "INFO"]
@@ -46,16 +46,27 @@ def _log(event: str, payload: dict) -> None:
         pass
 
 
+def _rule_label(rule_id: str) -> str:
+    return RULES.get("labels_vi", {}).get(rule_id, rule_id)
+
+
+def _labeled_reasons(text: object) -> str:
+    if not text:
+        return ""
+    return "; ".join(_rule_label(part.strip()) for part in str(text).split(";") if part.strip())
+
+
 def _alert_frame(alerts: list[dict]) -> pd.DataFrame:
     return pd.DataFrame([
         {
             "alert_id": a["alert_id"],
-            "rule_id": a["rule_id"],
+            "loai_loi": _rule_label(a["rule_id"]),
             "severity": a["severity"],
             "iso3": a["iso3"],
             "year": a["year"],
             "source_file": a["source_file"],
             "source_row": a["source_row"],
+            "ly_do": explain_alert_rule(a, RULES)["summary"],
         }
         for a in alerts
     ])
@@ -208,7 +219,7 @@ def screen_mapping() -> None:
             unit_value = st.text_input("Đơn vị khai báo", value=unit_default, key=f"unit_{side}")
 
             if st.button(f"Gợi ý ánh xạ bằng AI ({side.upper()})"):
-                with st.spinner("Đang hỏi SubQ…"):
+                with st.spinner("Đang hỏi…"):
                     suggestion = ai.suggest_mapping(headers, _sample_rows(data[side]))
                 st.session_state[f"pending_map_{side}"] = suggestion
                 st.rerun()
@@ -305,7 +316,9 @@ def screen_results() -> None:
 
     st.subheader("Bộ lọc")
     fcols = st.columns(4)
-    rules = fcols[0].multiselect("Loại lỗi", sorted({a["rule_id"] for a in alerts}))
+    rules = fcols[0].multiselect(
+        "Loại lỗi", sorted({a["rule_id"] for a in alerts}), format_func=_rule_label,
+    )
     severities = fcols[1].multiselect("Mức độ", SEVERITIES)
     iso = fcols[2].text_input("Địa phương (ISO3)").strip().upper()
     year = fcols[3].number_input("Năm", min_value=0, max_value=2100, value=0, step=1)
@@ -327,12 +340,19 @@ def screen_results() -> None:
 
     left, right = st.columns([3, 2])
     with left:
-        st.markdown(f"**{alert['rule_id']}** • {alert['severity']} • "
-                    f"{alert['iso3'] or '—'} / {alert['year'] if alert['year'] is not None else '—'}")
-        st.write("Mô tả:", RULES["descriptions"].get(alert["rule_id"], ""))
-        st.write("Ngưỡng:", RULES["thresholds"])
-        st.write("Phiên bản quy tắc:", alert["rule_version"])
-        st.json(alert["evidence"])
+        explanation = explain_alert_rule(alert, RULES)
+        st.markdown(f"**{_rule_label(alert['rule_id'])}** • {alert['severity']} • {explanation['where']}")
+        st.caption(f"{alert['alert_id']} • mã quy tắc {alert['rule_id']} • quy tắc v{alert['rule_version']}")
+
+        st.markdown("**Vì sao cảnh báo này?**")
+        for reason in explanation["reasons"]:
+            st.markdown(f"- {reason}")
+        st.markdown(f"**Hướng xử lý:** {explanation['fix']}")
+
+        with st.expander("Bằng chứng và ngưỡng đã dùng"):
+            st.write("Mô tả quy tắc:", RULES["descriptions"].get(alert["rule_id"], ""))
+            st.write("Ngưỡng trong cấu hình:", RULES["thresholds"])
+            st.json(alert["evidence"])
 
         normalized = st.session_state.normalized or {}
         raw_frames = st.session_state.data or {}
@@ -351,31 +371,45 @@ def screen_results() -> None:
         else:
             st.caption("Cảnh báo mức bảng/cột, không có hàng gốc riêng.")
 
-        if st.button("Giải thích bằng AI"):
+        st.divider()
+        st.caption("Phần trên do quy tắc sinh ra từ bằng chứng, không cần AI. "
+                   "Nút dưới đây chỉ viết lại thành đoạn văn dài hơn.")
+        if st.button("Viết lại giải thích bằng AI (tùy chọn)"):
             rule_meta = {
                 "description": RULES["descriptions"].get(alert["rule_id"]),
                 "thresholds": RULES["thresholds"],
             }
-            with st.spinner("Đang hỏi SubQ…"):
-                explanation = ai.explain_alert(alert, rule_meta)
-            _log("ai_explain", {"alert_id": alert["alert_id"], "source": explanation["source"],
-                                "model": explanation["meta"].get("model")})
-            st.info(explanation["explanation"])
-            st.write("Bước tiếp theo:", explanation["next_step"])
-            st.caption(f"Nguồn: {explanation['source']} • model {explanation['meta'].get('model','—')} "
-                       f"• prompt v{explanation['meta'].get('prompt_version','—')}")
+            with st.spinner("Đang hỏi…"):
+                explanation_ai = ai.explain_alert(alert, rule_meta)
+            _log("ai_explain", {"alert_id": alert["alert_id"], "source": explanation_ai["source"],
+                                "model": explanation_ai["meta"].get("model")})
+            st.info(explanation_ai["explanation"])
+            st.write("Bước tiếp theo:", explanation_ai["next_step"])
+            st.caption(f"Nguồn: {explanation_ai['source']} • model {explanation_ai['meta'].get('model','—')} "
+                       f"• prompt v{explanation_ai['meta'].get('prompt_version','—')}")
 
     with right:
         merged = result["merged"]
-        hit = merged[(merged["iso3"] == alert["iso3"]) & (merged["year"] == alert["year"])]
-        if not hit.empty:
-            row = hit.iloc[0]
-            st.markdown("**Giá trị hai nguồn**")
-            st.table(pd.DataFrame({
-                "Nguồn A": [row.get("value_a")], "Nguồn B": [row.get("value_b")],
-                "Đơn vị A": [row.get("unit_a")], "Đơn vị B": [row.get("unit_b")],
-            }))
-            st.caption(f"quality_flag: {row.get('quality_flag')} – {row.get('quality_reason')}")
+        st.markdown("**Số liệu đối chiếu**")
+        if alert["iso3"] is None:
+            st.caption("Cảnh báo áp dụng cho cả chỉ tiêu/cột, không riêng một địa phương hay năm.")
+            if alert["rule_id"] == "UNIT_DECLARED_MISMATCH":
+                st.write("Đơn vị A:", alert["evidence"].get("units_a"),
+                         "• Đơn vị B:", alert["evidence"].get("units_b"))
+        else:
+            hit = merged[(merged["iso3"] == alert["iso3"]) & (merged["year"] == alert["year"])]
+            if hit.empty:
+                st.caption("Không có dòng ghép tương ứng (khóa chỉ có ở một nguồn).")
+            else:
+                row = hit.iloc[0]
+                table = {
+                    "Nguồn A": [row.get("value_a")], "Nguồn B": [row.get("value_b")],
+                    "Đơn vị A": [row.get("unit_a")], "Đơn vị B": [row.get("unit_b")],
+                }
+                if alert["rule_id"] == "VALUE_DIFF":
+                    table["Chênh lệch"] = [alert["evidence"].get("diff")]
+                st.table(pd.DataFrame(table))
+                st.caption(f"quality_flag: {row.get('quality_flag')} – {_labeled_reasons(row.get('quality_reason'))}")
 
     st.subheader("Bảng xếp hạng so sánh")
     merged = result["merged"]
@@ -388,10 +422,9 @@ def screen_results() -> None:
         hide_index=True, width="stretch",
     )
     with st.expander("Lý do các địa phương bị loại"):
-        st.dataframe(
-            blocked[["iso3", "year", "presence", "quality_reason"]].head(200),
-            hide_index=True, width="stretch",
-        )
+        dropped = blocked[["iso3", "year", "presence"]].copy()
+        dropped["ly_do"] = [_labeled_reasons(r) for r in blocked["quality_reason"]]
+        st.dataframe(dropped.head(200), hide_index=True, width="stretch")
 
 
 # ---------------------------------------------------------------- màn hình 4
@@ -429,7 +462,9 @@ def screen_review() -> None:
 
     if st.session_state.reviews:
         st.subheader("Danh sách đã duyệt")
-        st.dataframe(pd.DataFrame(st.session_state.reviews), hide_index=True, width="stretch")
+        reviewed = pd.DataFrame(st.session_state.reviews)
+        reviewed["loai_loi"] = [_rule_label(r) for r in reviewed["rule_id"]]
+        st.dataframe(reviewed.drop(columns=["rule_id"]), hide_index=True, width="stretch")
         review_df = pd.DataFrame(st.session_state.reviews)
         st.download_button(
             "Tải danh sách cần duyệt (CSV)",
@@ -473,7 +508,9 @@ def screen_evaluation() -> None:
     st.subheader("Hợp lệ, tin cậy")
     st.dataframe(_metrics_table(metrics["groups"]), hide_index=True, width="stretch")
     st.caption("Cảnh báo có sẵn trên dữ liệu sạch (không tính TP/FP): "
-               f"{metrics['preexisting']['total']} – {metrics['preexisting']['by_rule']}")
+               f"{metrics['preexisting']['total']} – "
+               + ", ".join(f"{_rule_label(k)}: {v}"
+                           for k, v in metrics['preexisting']['by_rule'].items()))
 
     st.subheader("Công bằng theo nhóm đầy đủ dữ liệu")
     fair_rows = [
@@ -515,12 +552,25 @@ def screen_evaluation() -> None:
             st.warning(f"Không đọc được nhật ký: {exc}")
 
 
+def screen_docs() -> None:
+    if not (ROOT / "static" / "index.html").exists():
+        st.header("6. Tài liệu")
+        st.warning("Chưa có bản web tĩnh. Chạy: python scripts/build_docs.py")
+        return
+    
+    st.html(
+        "<script>window.open('/app/static/index.html', '_blank');</script>",
+        unsafe_allow_javascript=True,
+    )
+
+
 PAGES = {
     "1. Nạp dữ liệu": screen_load,
     "2. Ánh xạ cột và đơn vị": screen_mapping,
     "3. Kết quả": screen_results,
     "4. Duyệt": screen_review,
     "5. Đánh giá": screen_evaluation,
+    "6. Tài liệu": screen_docs,
 }
 
 st.sidebar.title("SDG 17 – DQ")

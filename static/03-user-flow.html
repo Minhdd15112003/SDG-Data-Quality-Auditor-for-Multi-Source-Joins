@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User flow – SDG 17 Data Quality</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6572;
+  --line: #dfe4ea; --accent: #0b6bcb; --accent-soft: #e8f1fb;
+  --code-bg: #f2f4f7; --warn: #8a5a00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65; font-size: 16px;
+}
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: #101a26; color: #cfd8e3; padding: 24px 18px; border-right: 1px solid #0a121b;
+}
+nav.side .brand { font-weight: 700; color: #fff; font-size: 17px; margin-bottom: 4px; }
+nav.side .sub { color: #8fa0b3; font-size: 12.5px; margin-bottom: 20px; }
+nav.side a {
+  display: block; color: #cfd8e3; text-decoration: none; padding: 9px 12px;
+  border-radius: 8px; margin-bottom: 3px; font-size: 14.5px;
+}
+nav.side a:hover { background: #1b2a3a; color: #fff; }
+nav.side a.active { background: var(--accent); color: #fff; font-weight: 600; }
+nav.side .group { color: #7d8ea1; font-size: 11.5px; letter-spacing: .08em;
+  text-transform: uppercase; margin: 20px 12px 8px; }
+main { padding: 40px 48px 80px; }
+article {
+  max-width: 960px; margin: 0 auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 40px 48px;
+  box-shadow: 0 8px 28px rgba(16, 26, 38, .05);
+}
+h1, h2, h3, h4 { line-height: 1.3; }
+h1 { font-size: 30px; margin: 0 0 20px; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 18.5px; margin: 24px 0 8px; }
+h4 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 5px 0; }
+ul li::marker { color: var(--accent); }
+code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 13.5px;
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+pre {
+  background: #0f1720; color: #e6edf3; padding: 16px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--accent-soft); }
+tr:nth-child(even) td { background: #fafbfc; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: #23384f;
+}
+blockquote p { margin: 4px 0; }
+.mermaid {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 18px 0; text-align: center; overflow-x: auto;
+}
+footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.pager { max-width: 960px; margin: 22px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pager a { text-decoration: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.side { position: static; height: auto; }
+  main { padding: 20px 14px 50px; }
+  article { padding: 24px 18px; }
+}
+@media print {
+  nav.side, .pager, footer.note { display: none; }
+  body { background: #fff; }
+  .layout { display: block; }
+  article { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="brand">SDG 17 · Data Quality</div>
+  <div class="sub">Tài liệu đồ án · Responsible AI</div>
+  <div class="group">Tài liệu</div>
+  <a href="index.html">Tổng quan</a>
+  <a href="01-chuc-nang-va-demo.html">Chức năng &amp; demo</a>
+  <a href="02-kien-truc.html">Kiến trúc</a>
+  <a href="03-user-flow.html" class="active">User flow</a>
+  <a href="04-responsible-ai.html">Responsible AI</a>
+  <a href="InitPrompt.html">Đề bài gốc</a>
+</nav>
+<main>
+<article>
+<h1 id="user-flow">User flow</h1>
+<h2 id="1-vai-tro-va-muc-tieu">1. Vai trò và mục tiêu</h2>
+<table>
+<thead>
+<tr>
+<th>Vai</th>
+<th>Mục tiêu</th>
+<th>Màn hình dùng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Người phân tích dữ liệu</td>
+<td>Nạp hai bảng, xác nhận ánh xạ, xem lỗi và bằng chứng</td>
+<td>1 → 2 → 3</td>
+</tr>
+<tr>
+<td>Người duyệt</td>
+<td>Quyết định từng cảnh báo, ghi lý do, xuất danh sách</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Người đánh giá / giảng viên</td>
+<td>Xem chỉ số Responsible AI, audit, tái lập</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>Không có đăng nhập, phân quyền hay nhiều người dùng đồng thời — ngoài phạm vi đồ án.
+Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code>st.session_state</code> của phiên đó.</p>
+<h2 id="2-so-o-tong">2. Sơ đồ tổng</h2>
+<div class="mermaid">flowchart TD
+    START([Mở ứng dụng]) --> S1[1. Nạp dữ liệu]
+    S1 --> MODE{Chọn cách nạp}
+    MODE -->|Cặp mẫu| PAIR[Chọn pair1 hoặc pair2]
+    MODE -->|Tải hai CSV| UP[Chọn file A và B]
+    PAIR --> LOADED[Hiện số hàng, SHA-256, quét riêng tư]
+    UP --> PII{File có PII?}
+    PII -->|Có| REJECT[Từ chối, báo cột bị chặn]
+    REJECT --> S1
+    PII -->|Không| LOADED
+    LOADED --> S2[2. Ánh xạ cột và đơn vị]
+    S2 --> SUG{Ánh xạ tự động đủ?}
+    SUG -->|Chưa| AIBTN[Gợi ý bằng AI hoặc sửa tay]
+    SUG -->|Đủ| CONFIRM
+    AIBTN --> CONFIRM[Chọn vai trò cột, kiểu mã, đơn vị, khoảng năm]
+    CONFIRM --> CHECK{Tích xác nhận và đủ 3 vai trò bắt buộc?}
+    CHECK -->|Không| WARN[Chặn chạy, báo thiếu ánh xạ hoặc năm sai]
+    WARN --> S2
+    CHECK -->|Có| DETECT[Chạy detect_all]
+    DETECT --> S3[3. Kết quả]
+    S3 --> EMPTY{Không có cảnh báo?}
+    EMPTY -->|Đúng| DONE1[Thông báo sạch]
+    EMPTY -->|Có| FILTER[Lọc theo loại lỗi / mức / ISO3 / năm]
+    FILTER --> DETAIL[Mở cảnh báo: lý do, hướng xử lý, hai hàng gốc, bằng chứng]
+    DETAIL --> RANK[Xem bảng xếp hạng và lý do bị loại]
+    DETAIL --> S4[4. Duyệt]
+    RANK --> S4
+    S4 --> FIELDS{Người duyệt và lý do hợp lệ?}
+    FIELDS -->|Thiếu| ERR[Báo lỗi bắt buộc]
+    ERR --> S4
+    FIELDS -->|Đủ| SAVE[Ghi quyết định + audit]
+    SAVE --> EXPORT[Xuất review_queue.csv và merged_quality.csv]
+    S3 --> S5[5. Đánh giá]
+    S5 --> RUNCHK{Đã có metrics.json?}
+    RUNCHK -->|Có| SHOW[Hiện bảng chỉ số, audit]
+    RUNCHK -->|Không| RUNBTN[Bấm chạy bộ tiêm lỗi]
+    RUNBTN --> RUNALL[run_all: tiêm lỗi, chấm điểm, ghi báo cáo]
+    RUNALL --> SHOW
+    SHOW --> END([Kết thúc])
+    S5 -.-> DOCS[6. Tài liệu: iframe web tĩnh]
+    DOCS -.-> END
+    DONE1 --> END
+    EXPORT --> END
+</div>
+<h2 id="3-chi-tiet-tung-man">3. Chi tiết từng màn</h2>
+<h3 id="man-1-nap-du-lieu">Màn 1 – Nạp dữ liệu</h3>
+<p>Thành phần:</p>
+<ul>
+<li>Radio "Cách nạp": <code>Cặp mẫu có sẵn</code> hoặc <code>Tải hai file CSV</code>.</li>
+<li>Cặp mẫu: selectbox <code>pair1</code> / <code>pair2</code>, caption mô tả cặp, nút <code>Nạp cặp mẫu</code>.</li>
+<li>Tải file: hai <code>file_uploader</code> (<code>file_a</code>, <code>file_b</code>), nút <code>Nạp hai file</code>.</li>
+<li>Sau khi nạp: 4 thẻ (số hàng A, số hàng B, SHA-256 A, SHA-256 B), dòng kiểm tra riêng tư,
+  ghi chú giới hạn 20 MB và dữ liệu gửi AI.</li>
+</ul>
+<p>Nhánh lỗi:</p>
+<table>
+<thead>
+<tr>
+<th>Tình huống</th>
+<th>Phản hồi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chưa chọn đủ hai file</td>
+<td>Cảnh báo "Cần chọn đủ hai file CSV."</td>
+</tr>
+<tr>
+<td>File có email/SĐT/tên người</td>
+<td>Bảng các phát hiện PII, từ chối nguồn đó, không parse, không gọi AI</td>
+</tr>
+<tr>
+<td>File rỗng</td>
+<td>Lỗi "File rỗng"</td>
+</tr>
+<tr>
+<td>Sai encoding</td>
+<td>Lỗi encoding, yêu cầu lưu UTF-8</td>
+</tr>
+<tr>
+<td>Quá 20 MB</td>
+<td>Lỗi dung lượng</td>
+</tr>
+</tbody>
+</table>
+<p>Khi nạp thành công: đặt <code>session_state.data</code>, xóa <code>mapping</code>, <code>result</code>, <code>normalized</code>,
+ghi audit <code>load_sample</code> hoặc <code>load_upload</code>.</p>
+<h3 id="man-2-anh-xa-cot-va-on-vi">Màn 2 – Ánh xạ cột và đơn vị</h3>
+<p>Thành phần:</p>
+<ul>
+<li>Hai cột nguồn A/B, mỗi bên 7 selectbox vai trò. Ba vai trò bắt buộc có dấu <code>*</code>:
+  <code>entity_code</code>, <code>year</code>, <code>value</code>.</li>
+<li>Selectbox kiểu mã: <code>auto</code>, <code>m49</code>, <code>iso3</code>, <code>iso2</code>.</li>
+<li>Ô đơn vị khai báo (mặc định lấy từ meta cặp mẫu; file tải lên mặc định <code>UNIT_UNKNOWN</code>).</li>
+<li>Nút <code>Gợi ý ánh xạ bằng AI (A)</code> / <code>(B)</code> — chỉ điền gợi ý, hiện caption nguồn/model/prompt.</li>
+<li>Hai ô năm "Từ năm" / "Đến năm".</li>
+<li>Checkbox xác nhận ánh xạ; nút <code>Chạy kiểm tra chất lượng</code> bị khóa khi chưa tích.</li>
+</ul>
+<p>Ràng buộc:</p>
+<ul>
+<li>Thiếu vai trò bắt buộc → báo lỗi, không chạy.</li>
+<li>Năm bắt đầu &gt; năm kết thúc → báo lỗi, không chạy.</li>
+<li>Thiếu cột/ chưa xác nhận vẫn có thể tạo <code>SCHEMA_COLUMN</code> (BLOCK) ở màn 3 nếu người dùng
+  xác nhận nhưng ánh xạ không hợp lệ.</li>
+</ul>
+<p>Sau khi chạy: đặt <code>result</code>, <code>normalized</code>, <code>year_start</code>, <code>year_end</code>; ghi audit <code>detect</code>
+kèm <code>rules_version</code>, số cảnh báo, phân bố mức độ.</p>
+<h3 id="man-3-ket-qua">Màn 3 – Kết quả</h3>
+<p>Thành phần:</p>
+<ul>
+<li>5 thẻ: Cảnh báo, BLOCK, REVIEW, Ghép được (cả hai), Mất khi inner join.</li>
+<li>Banner vàng nếu <code>comparison_blocked</code>: "So sánh giá trị đang bị chặn: 17.6.1".</li>
+<li>Bộ lọc: Loại lỗi (tên tiếng Việt), Mức độ, ISO3, Năm.</li>
+<li>Bảng cảnh báo: <code>alert_id</code>, Loại lỗi, <code>severity</code>, <code>iso3</code>, <code>year</code>, <code>source_file</code>,
+  <code>source_row</code>, Lý do.</li>
+<li>Chi tiết cảnh báo:</li>
+<li>tiêu đề: tên loại lỗi • mức • "địa phương X, năm Y";</li>
+<li>"Vì sao cảnh báo này?" (do quy tắc sinh), "Hướng xử lý";</li>
+<li>expander bằng chứng + ngưỡng;</li>
+<li>bảng hàng gốc hai nguồn cạnh nhau;</li>
+<li>nút AI tùy chọn (không bắt buộc để hiểu lý do);</li>
+<li>cột phải: số liệu hai nguồn, đơn vị, chênh lệch, <code>quality_flag</code>.</li>
+<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code>; expander lý do bị loại.</li>
+</ul>
+<p>Nhánh trạng thái:</p>
+<table>
+<thead>
+<tr>
+<th>Điều kiện</th>
+<th>Hiển thị</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chưa chạy kiểm tra</td>
+<td>"Chưa có kết quả. Hãy xác nhận ánh xạ…"</td>
+</tr>
+<tr>
+<td>Không cảnh báo</td>
+<td>"Không phát hiện cảnh báo nào."</td>
+</tr>
+<tr>
+<td>Bộ lọc không khớp</td>
+<td>"0/N cảnh báo khớp bộ lọc."</td>
+</tr>
+<tr>
+<td>Cảnh báo mức bảng/cột</td>
+<td>"Cảnh báo áp dụng cho cả chỉ tiêu/cột…"</td>
+</tr>
+</tbody>
+</table>
+<h3 id="man-4-duyet">Màn 4 – Duyệt</h3>
+<p>Thành phần:</p>
+<ul>
+<li>Ô <code>Tên người duyệt *</code>.</li>
+<li>Selectbox cảnh báo theo <code>alert_id</code>.</li>
+<li>Radio quyết định: <code>Xác nhận lỗi</code>, <code>Bỏ qua</code>, <code>Cần kiểm tra thêm</code>.</li>
+<li>Textarea lý do (bắt buộc khi Bỏ qua).</li>
+<li>Nút <code>Ghi quyết định</code>.</li>
+<li>Bảng đã duyệt (loại lỗi hiển thị tiếng Việt) + nút tải <code>review_queue.csv</code>.</li>
+<li>Nút tải <code>merged_quality.csv</code>.</li>
+</ul>
+<p>Ràng buộc:</p>
+<table>
+<thead>
+<tr>
+<th>Điều kiện</th>
+<th>Phản hồi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thiếu tên người duyệt</td>
+<td>"Bắt buộc nhập tên người duyệt."</td>
+</tr>
+<tr>
+<td>Bỏ qua mà không có lý do</td>
+<td>"Bỏ qua bắt buộc ghi lý do."</td>
+</tr>
+<tr>
+<td>Hợp lệ</td>
+<td>Ghi vào <code>session_state.reviews</code> + audit <code>review</code>, hiện bảng và nút xuất</td>
+</tr>
+</tbody>
+</table>
+<p>Bản ghi duyệt: <code>alert_id, rule_id, severity, iso3, year, decision, reason, reviewer,
+reviewed_at</code> (UTC). CSV xuất chỉ giữ cột cho phép trong <code>privacy.REVIEW_EXPORT_COLUMNS</code>.</p>
+<h3 id="man-5-anh-gia">Màn 5 – Đánh giá</h3>
+<p>Thành phần:</p>
+<ul>
+<li>Nút <code>Chạy bộ tiêm lỗi và tính chỉ số</code> (chạy 1–2 phút).</li>
+<li>Nếu chưa chạy trong phiên: đọc <code>reports/metrics.json</code> có sẵn.</li>
+<li>Bảng precision/recall theo nhóm; công bằng top/bottom; chống chịu; riêng tư;
+  an toàn; giải thích; audit; phần hạn chế; expander nhật ký kiểm toán.</li>
+</ul>
+<p>Luồng nền khi bấm nút: <code>evaluate.run_all()</code> → tiêm lỗi seed 1–3 và 101–105 → chấm điểm →
+ghi <code>reports/rai_report.md</code>, <code>reports/metrics.json</code>, <code>reports/preexisting_alerts_sample.csv</code>
+→ ghi audit <code>evaluation</code>.</p>
+<h3 id="man-6-tai-lieu">Màn 6 – Tài liệu</h3>
+<p>Không tham gia nghiệp vụ. Nhúng bản web tĩnh của 4 tài liệu và đề bài:</p>
+<ul>
+<li>Nguồn HTML: <code>static/*.html</code>, sinh bằng <code>python scripts/build_docs.py</code> từ <code>docs/*.md</code>.</li>
+<li>Streamlit phục vụ thư mục <code>static/</code> tại <code>/app/static/</code> khi bật
+  <code>server.enableStaticServing</code> (<code>.streamlit/config.toml</code>).</li>
+<li><code>st.iframe("/app/static/index.html", height=600)</code> — chiều cao được CSS kéo thành
+  <code>calc(100vh - 5rem)</code> để chiếm gần trọn màn hình; Streamlit chỉ tự đo chiều cao với
+  <code>srcdoc</code> chứ không đo được URL, nên phải đặt chiều cao cho khung chứa iframe.</li>
+<li>Nút sidebar <code>Mở tài liệu toàn màn hình</code> mở <code>/app/static/index.html</code> trong tab mới
+  (trang tĩnh thuần, không còn khung Streamlit).</li>
+<li>Điều hướng giữa các trang và sơ đồ Mermaid nằm trong iframe; sơ đồ cần Internet để tải
+  thư viện từ CDN.</li>
+<li>Nếu chưa build, màn hình báo thiếu và hiện lệnh cần chạy; phần còn lại của ứng dụng không đổi.</li>
+</ul>
+<h2 id="4-trang-thai-phien">4. Trạng thái phiên</h2>
+<table>
+<thead>
+<tr>
+<th>Khóa</th>
+<th>Kiểu</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data</code></td>
+<td>dict</td>
+<td>Hai DataFrame + meta (file, SHA, unit, riêng tư)</td>
+</tr>
+<tr>
+<td><code>mapping</code></td>
+<td>dict</td>
+<td>Ánh xạ đang dùng cho mỗi nguồn</td>
+</tr>
+<tr>
+<td><code>normalized</code></td>
+<td>dict</td>
+<td>Hai bảng sau chuẩn hóa</td>
+</tr>
+<tr>
+<td><code>result</code></td>
+<td>dict</td>
+<td><code>alerts</code>, <code>merged</code>, <code>stats</code>, <code>rules_version</code></td>
+</tr>
+<tr>
+<td><code>reviews</code></td>
+<td>list</td>
+<td>Các quyết định duyệt trong phiên</td>
+</tr>
+<tr>
+<td><code>year_start</code>, <code>year_end</code></td>
+<td>int</td>
+<td>Khoảng năm đang áp dụng</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>dict</td>
+<td>Kết quả đánh giá vừa chạy trong phiên</td>
+</tr>
+<tr>
+<td><code>pending_map_a</code>, <code>pending_map_b</code></td>
+<td>dict</td>
+<td>Gợi ý AI chờ áp dụng trước khi tạo widget</td>
+</tr>
+<tr>
+<td><code>ai_note_a</code>, <code>ai_note_b</code></td>
+<td>dict</td>
+<td>Nguồn gốc gợi ý AI để hiện caption</td>
+</tr>
+<tr>
+<td><code>map_{side}_{role}</code>, <code>scheme_{side}</code>, <code>unit_{side}</code></td>
+<td>str</td>
+<td>Giá trị widget màn 2</td>
+</tr>
+<tr>
+<td><code>file_a</code>, <code>file_b</code></td>
+<td>uploader</td>
+<td>File người dùng đã chọn</td>
+</tr>
+</tbody>
+</table>
+<p>Gợi ý AI được ghi vào <code>pending_map_*</code> rồi <code>st.rerun()</code>; đầu màn 2 mới áp vào state của widget,
+vì Streamlit không cho sửa state của widget đã tạo trong cùng lượt chạy. Đây là chi tiết dễ gây
+lỗi <code>StreamlitWidgetAlreadyInstantiatedError</code> nếu sửa sai thứ tự.</p>
+<h2 id="5-ba-kich-ban-su-dung">5. Ba kịch bản sử dụng</h2>
+<h3 id="a-demo-chinh-hai-nguon-khac-on-vi-pair2">A. Demo chính: hai nguồn khác đơn vị (pair2)</h3>
+<ol>
+<li>Màn 1: chọn <code>pair2</code> → <code>Nạp cặp mẫu</code>.</li>
+<li>Màn 2: kiểm tra đơn vị <code>PER_100_POP</code> vs <code>COUNT</code> → tích xác nhận → chạy.</li>
+<li>Màn 3: lọc "Đơn vị khai báo khác nhau" → xem lý do và hướng xử lý;
+   mở một cảnh báo thiếu năm để xem hai hàng gốc.</li>
+<li>Màn 4: nhập người duyệt, chọn "Xác nhận lỗi", ghi, tải hai CSV.</li>
+<li>Màn 5: xem chỉ số và audit.</li>
+</ol>
+<h3 id="b-nguoi-dung-tai-file-cua-minh">B. Người dùng tải file của mình</h3>
+<ol>
+<li>Màn 1: tải hai CSV; nếu có cột email → bị từ chối ngay.</li>
+<li>Màn 2: kiểm tra gợi ý ánh xạ; nếu cột <code>value</code> đổi tên (<code>gia_tri</code>) vẫn được nhận;
+   chọn đơn vị; xác nhận.</li>
+<li>Màn 3–4 như trên. Cảnh báo <code>SCHEMA_COLUMN</code> xuất hiện nếu cột bắt buộc chưa được xác nhận.</li>
+</ol>
+<h3 id="c-tai-lap-anh-gia-responsible-ai">C. Tái lập đánh giá Responsible AI</h3>
+<ol>
+<li><code>python scripts/run_eval.py</code> (hoặc bấm nút ở màn 5).</li>
+<li>Mở <code>reports/rai_report.md</code> xem 7 mục tương ứng 7 tiêu chí.</li>
+<li><code>metrics.json</code> để kiểm tra số liệu; <code>preexisting_alerts_sample.csv</code> để gắn nhãn tay
+   41 cảnh báo có sẵn trên dữ liệu sạch.</li>
+<li><code>python -m pytest -q</code> để kiểm tra quy tắc, tiêm lỗi, AI, fetch.</li>
+</ol>
+<h2 id="6-ngoai-pham-vi">6. Ngoài phạm vi</h2>
+<ul>
+<li>Đăng nhập, phân quyền nhiều người, lịch sử duyệt xuyên phiên (audit có, nhưng chưa có UI
+  đăng nhập).</li>
+<li>Tự động sửa dữ liệu, tự điền số thiếu, tự quyết định duyệt.</li>
+<li>Dự báo, mô hình học máy cho phát hiện lỗi.</li>
+<li>Dữ liệu cấp tỉnh/thành (đã thiết kế để thay bảng mã, chưa kèm dữ liệu).</li>
+</ul>
+</article>
+<div class="pager"><a href="02-kien-truc.html">← Kiến trúc</a><a href="04-responsible-ai.html">Responsible AI →</a></div>
+<footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.
+Sơ đồ cần Internet để tải thư viện Mermaid.</footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { htmlLabels: true } });</script>
+</body>
+</html>

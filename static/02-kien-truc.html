@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiến trúc dự án – SDG 17 Data Quality</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6572;
+  --line: #dfe4ea; --accent: #0b6bcb; --accent-soft: #e8f1fb;
+  --code-bg: #f2f4f7; --warn: #8a5a00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65; font-size: 16px;
+}
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: #101a26; color: #cfd8e3; padding: 24px 18px; border-right: 1px solid #0a121b;
+}
+nav.side .brand { font-weight: 700; color: #fff; font-size: 17px; margin-bottom: 4px; }
+nav.side .sub { color: #8fa0b3; font-size: 12.5px; margin-bottom: 20px; }
+nav.side a {
+  display: block; color: #cfd8e3; text-decoration: none; padding: 9px 12px;
+  border-radius: 8px; margin-bottom: 3px; font-size: 14.5px;
+}
+nav.side a:hover { background: #1b2a3a; color: #fff; }
+nav.side a.active { background: var(--accent); color: #fff; font-weight: 600; }
+nav.side .group { color: #7d8ea1; font-size: 11.5px; letter-spacing: .08em;
+  text-transform: uppercase; margin: 20px 12px 8px; }
+main { padding: 40px 48px 80px; }
+article {
+  max-width: 960px; margin: 0 auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 40px 48px;
+  box-shadow: 0 8px 28px rgba(16, 26, 38, .05);
+}
+h1, h2, h3, h4 { line-height: 1.3; }
+h1 { font-size: 30px; margin: 0 0 20px; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 18.5px; margin: 24px 0 8px; }
+h4 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 5px 0; }
+ul li::marker { color: var(--accent); }
+code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 13.5px;
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+pre {
+  background: #0f1720; color: #e6edf3; padding: 16px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--accent-soft); }
+tr:nth-child(even) td { background: #fafbfc; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: #23384f;
+}
+blockquote p { margin: 4px 0; }
+.mermaid {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 18px 0; text-align: center; overflow-x: auto;
+}
+footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.pager { max-width: 960px; margin: 22px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pager a { text-decoration: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.side { position: static; height: auto; }
+  main { padding: 20px 14px 50px; }
+  article { padding: 24px 18px; }
+}
+@media print {
+  nav.side, .pager, footer.note { display: none; }
+  body { background: #fff; }
+  .layout { display: block; }
+  article { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="brand">SDG 17 · Data Quality</div>
+  <div class="sub">Tài liệu đồ án · Responsible AI</div>
+  <div class="group">Tài liệu</div>
+  <a href="index.html">Tổng quan</a>
+  <a href="01-chuc-nang-va-demo.html">Chức năng &amp; demo</a>
+  <a href="02-kien-truc.html" class="active">Kiến trúc</a>
+  <a href="03-user-flow.html">User flow</a>
+  <a href="04-responsible-ai.html">Responsible AI</a>
+  <a href="InitPrompt.html">Đề bài gốc</a>
+</nav>
+<main>
+<article>
+<h1 id="kien-truc-du-an">Kiến trúc dự án</h1>
+<h2 id="1-nguyen-tac-thiet-ke">1. Nguyên tắc thiết kế</h2>
+<ol>
+<li><strong>Quy tắc trước, AI sau.</strong> Mọi kết luận lỗi do code quyết định với ngưỡng trong
+   <code>config/rules.yaml</code>. AI không được tạo/xóa cảnh báo, không sửa dữ liệu, không duyệt.</li>
+<li><strong>Không tự sửa dữ liệu.</strong> Hệ thống chỉ báo lỗi, đề xuất hướng xử lý; người duyệt quyết định.</li>
+<li><strong>Truy vết được.</strong> Mỗi cảnh báo trỏ về <code>source_file</code> + <code>source_row</code> và giữ <code>raw_rows</code>.</li>
+<li><strong>Cổng riêng tư đặt trước.</strong> File bị quét PII trước khi parse, trước khi gọi AI.</li>
+<li><strong>Tách bộ phát hiện khỏi đáp án.</strong> <code>src/rules.py</code> không import <code>src/inject.py</code> hay ground truth.</li>
+<li><strong>Cấu hình có phiên bản.</strong> Thay đổi ngưỡng/mức độ phải tăng <code>version</code> trong <code>rules.yaml</code>.</li>
+</ol>
+<h2 id="2-so-o-thanh-phan">2. Sơ đồ thành phần</h2>
+<div class="mermaid">flowchart TB
+    subgraph UI["Giao diện Streamlit - app.py"]
+        S1[1. Nạp dữ liệu]
+        S2[2. Ánh xạ cột và đơn vị]
+        S3[3. Kết quả]
+        S4[4. Duyệt]
+        S5[5. Đánh giá]
+    end
+
+    subgraph CORE["Lõi xử lý - src"]
+        LOAD[load.py]
+        KEYS[keys.py]
+        NORM[normalize.py]
+        PRIV[privacy.py]
+        RULES[rules.py]
+        MERGE[merge.py]
+        AUDIT[audit.py]
+        AI[ai.py]
+    end
+
+    subgraph EVAL["Đánh giá - src"]
+        INJECT[inject.py]
+        EV[evaluate.py]
+    end
+
+    subgraph CFG["Cấu hình"]
+        SRC[config/sources.yaml]
+        RUL[config/rules.yaml]
+    end
+
+    subgraph DATA["Dữ liệu"]
+        RAW[data/raw/*.csv + manifest.json]
+        REP[reports/rai_report.md + metrics.json]
+        DB[data/audit.sqlite3]
+    end
+
+    S1 --> PRIV --> LOAD --> NORM --> KEYS
+    S2 --> LOAD
+    S2 --> NORM
+    S2 --> RULES
+    S3 --> RULES
+    S4 --> AUDIT
+    S4 --> PRIV
+    S5 --> EV
+    LOAD --> SRC
+    LOAD --> RAW
+    RULES --> RUL
+    RULES --> MERGE
+    EV --> INJECT
+    EV --> RULES
+    EV --> REP
+    S2 --> AI
+    S3 --> AI
+    AI --> PRIV
+    AUDIT --> DB
+</div>
+<h2 id="3-trach-nhiem-tung-module">3. Trách nhiệm từng module</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Trách nhiệm</th>
+<th>Hàm/đối tượng chính</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app.py</code></td>
+<td>5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh, giữ session state, gọi lõi, không chứa logic phát hiện</td>
+<td><code>screen_load</code>, <code>screen_mapping</code>, <code>screen_results</code>, <code>screen_review</code>, <code>screen_evaluation</code>, <code>screen_docs</code></td>
+</tr>
+<tr>
+<td><code>src/load.py</code></td>
+<td>Đọc CSV, giới hạn dung lượng, dò encoding, gợi ý ánh xạ, nạp cặp mẫu, tính SHA</td>
+<td><code>read_csv_bytes</code>, <code>scan_upload</code>, <code>suggest_mapping</code>, <code>frame_from_mapping</code>, <code>load_sample_pair</code></td>
+</tr>
+<tr>
+<td><code>src/privacy.py</code></td>
+<td>Quét PII, từ chối dữ liệu cá nhân, xuất CSV an toàn</td>
+<td><code>scan_dataframe</code>, <code>assert_safe</code>, <code>safe_export</code></td>
+</tr>
+<tr>
+<td><code>src/keys.py</code></td>
+<td>Chuẩn hóa mã M49/ISO2/ISO3, tên → ISO3, ghi chú định dạng</td>
+<td><code>normalize_code</code>, <code>m49_to_iso3</code>, <code>iso3_from_name</code></td>
+</tr>
+<tr>
+<td><code>src/normalize.py</code></td>
+<td>Parse số/năm/chiều, tạo schema chuẩn, đơn vị mặc định</td>
+<td><code>normalize_frame</code>, <code>parse_number</code>, <code>parse_year</code></td>
+</tr>
+<tr>
+<td><code>src/merge.py</code></td>
+<td>Khóa ghép, khử trùng, outer join, thống kê mất dòng</td>
+<td><code>joinable</code>, <code>deduplicate</code>, <code>outer_join</code></td>
+</tr>
+<tr>
+<td><code>src/rules.py</code></td>
+<td>10 quy tắc, gắn <code>quality_flag</code>, giải thích cảnh báo bằng quy tắc</td>
+<td><code>detect_all</code>, <code>key_alerts</code>, <code>period_alerts</code>, <code>unit_alerts</code>, <code>value_alerts</code>, <code>apply_quality_flags</code>, <code>explain_alert_rule</code></td>
+</tr>
+<tr>
+<td><code>src/audit.py</code></td>
+<td>Nhật ký SQLite append-only, chặn sửa/xóa</td>
+<td><code>init_db</code>, <code>log_event</code>, <code>read_events</code>, <code>try_mutation</code></td>
+</tr>
+<tr>
+<td><code>src/ai.py</code></td>
+<td>Gọi SubQ (OpenAI-compatible), schema JSON, cache, dự phòng</td>
+<td><code>suggest_mapping</code>, <code>explain_alert</code>, <code>_call</code>, <code>api_config</code></td>
+</tr>
+<tr>
+<td><code>src/inject.py</code></td>
+<td>Sinh bản sao lỗi có đáp án cho 12 kiểu lỗi + 3 bẫy</td>
+<td><code>inject_pair</code>, <code>write_injected</code>, <code>ERROR_GROUPS</code></td>
+</tr>
+<tr>
+<td><code>src/evaluate.py</code></td>
+<td>Chấm điểm, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, render báo cáo</td>
+<td><code>run_all</code>, <code>run_seed</code>, <code>score_seed</code>, <code>aggregate</code>, <code>render_report</code></td>
+</tr>
+<tr>
+<td><code>scripts/fetch_data.py</code></td>
+<td>Tải UN/WB, chuẩn hóa, ghi snapshot + manifest, <code>--check</code> offline</td>
+<td><code>main</code>, <code>fetch_un</code>, <code>fetch_world_bank</code></td>
+</tr>
+<tr>
+<td><code>scripts/run_eval.py</code></td>
+<td>Chạy đánh giá end-to-end, in tóm tắt</td>
+<td><code>main</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-pipeline-xu-ly-mot-lan-kiem-tra">4. Pipeline xử lý một lần kiểm tra</h2>
+<div class="mermaid">flowchart TD
+    A[CSV A] --> B[load.read_csv_bytes]
+    B --> C[privacy.scan_dataframe]
+    C -->|có PII| X[Từ chối, không parse, không gọi AI]
+    C -->|sạch| D[load.frame_from_mapping]
+    E[CSV B] --> B2[load.read_csv_bytes] --> C2[quét PII] --> D2[frame_from_mapping]
+    D --> N[normalize.normalize_frame]
+    D2 --> N
+    N --> K[keys.normalize_code: M49/ISO2/ISO3 -> ISO3]
+    K --> R1[rules.key_alerts + duplicate_alerts]
+    R1 --> R2[rules.period_alerts]
+    R2 --> R3[rules.unit_alerts]
+    R3 --> J[merge.outer_join + deduplicate]
+    J --> R4[rules.value_alerts]
+    R4 --> F[rules.apply_quality_flags]
+    F --> O[Kết quả: alerts, merged, stats]
+    O --> UI1[Màn 3: lọc, lý do, hàng gốc]
+    O --> UI2[Màn 4: duyệt, xuất CSV]
+    O --> A1[audit.log_event]
+</div>
+<p>Thứ tự cố định: schema → khóa → trùng khóa → kỳ → đơn vị → ghép → giá trị → gắn cờ.
+Lý do: lỗi khóa làm sai khóa ghép nên phải bắt trước; lỗi đơn vị phải chặn trước khi so giá trị.</p>
+<h2 id="5-hop-ong-du-lieu">5. Hợp đồng dữ liệu</h2>
+<h3 id="51-bang-chuan-hoa-mot-dong-mot-quan-sat">5.1 Bảng chuẩn hóa (một dòng = một quan sát)</h3>
+<table>
+<thead>
+<tr>
+<th>Cột</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source_id</code></td>
+<td><code>A</code> hoặc <code>B</code></td>
+</tr>
+<tr>
+<td><code>source_file</code></td>
+<td>Tên file gốc</td>
+</tr>
+<tr>
+<td><code>source_row</code></td>
+<td>Số dòng trong CSV gốc (bắt đầu từ 2, không ghi đè)</td>
+</tr>
+<tr>
+<td><code>entity_code_raw</code></td>
+<td>Mã địa phương như trong nguồn</td>
+</tr>
+<tr>
+<td><code>entity_name_raw</code></td>
+<td>Tên địa phương như trong nguồn</td>
+</tr>
+<tr>
+<td><code>iso3</code></td>
+<td>Mã chuẩn hóa; <code>None</code> nếu không ánh xạ được</td>
+</tr>
+<tr>
+<td><code>year</code></td>
+<td>Năm (số nguyên)</td>
+</tr>
+<tr>
+<td><code>indicator</code></td>
+<td>Mã chỉ tiêu, ví dụ <code>17.8.1</code></td>
+</tr>
+<tr>
+<td><code>dimensions</code></td>
+<td>Chuỗi phân tổ đã chuẩn hóa; rỗng = mức tổng</td>
+</tr>
+<tr>
+<td><code>value_raw</code></td>
+<td>Giá trị gốc dạng chuỗi</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>Giá trị số; giữ <code>NaN</code> nếu nguồn để trống</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td>Đơn vị chuẩn (<code>PERCENT</code>, <code>PER_100_POP</code>, <code>COUNT</code>, <code>UNIT_UNKNOWN</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Khóa ghép: <code>(iso3, year, indicator, dimensions)</code>. Dòng <code>iso3</code> hoặc <code>year</code> rỗng không vào join.</p>
+<h3 id="52-canh-bao">5.2 Cảnh báo</h3>
+<pre><code class="language-json">{
+  &quot;alert_id&quot;: &quot;AL-00001&quot;,
+  &quot;rule_id&quot;: &quot;UNIT_DECLARED_MISMATCH&quot;,
+  &quot;severity&quot;: &quot;BLOCK&quot;,
+  &quot;iso3&quot;: null,
+  &quot;year&quot;: null,
+  &quot;source_file&quot;: null,
+  &quot;source_row&quot;: null,
+  &quot;raw_rows&quot;: [],
+  &quot;evidence&quot;: { &quot;indicator&quot;: &quot;17.6.1&quot;, &quot;units_a&quot;: [&quot;PER_100_POP&quot;], &quot;units_b&quot;: [&quot;COUNT&quot;] },
+  &quot;rule_version&quot;: &quot;1.0.0&quot;
+}
+</code></pre>
+<h3 id="53-manifest-datarawmanifestjson">5.3 Manifest (<code>data/raw/manifest.json</code>)</h3>
+<p>Mỗi nguồn ghi: <code>source, url, params, fetched_at, file, sha256, rows, rows_fetched, entities,
+years, unit, dimension_values / aggregates_removed, unmapped_or_aggregate_codes /
+codes_not_in_country_list, rows_without_value</code>. Đây là bằng chứng "phiên bản hai nguồn".</p>
+<h2 id="6-cau-hinh">6. Cấu hình</h2>
+<p><code>config/rules.yaml</code> (v1.0.0):</p>
+<ul>
+<li><code>thresholds</code>: <code>value_diff_pct_points: 1.0</code>, <code>value_diff_relative: 0.05</code>,
+  <code>scale_factors: [100, 0.01, 1000, 0.001, 1000000]</code>, <code>scale_rel_tolerance: 0.05</code>,
+  <code>percent_min/max: 0/100</code>, <code>max_file_mb: 20</code>, <code>year_min/max</code>.</li>
+<li><code>severities</code>: BLOCK/REVIEW/INFO cho từng mã.</li>
+<li><code>descriptions</code>: mô tả tiếng Việt.</li>
+<li><code>labels_vi</code>: tên hiển thị trên giao diện.</li>
+<li><code>version</code>: phiên bản quy tắc, gắn vào từng cảnh báo.</li>
+</ul>
+<p><code>config/sources.yaml</code>:</p>
+<ul>
+<li><code>pairs.pair1</code>: UN <code>IT_USE_ii99</code> ↔ WB <code>IT.NET.USER.ZS</code>, cùng <code>PERCENT</code> — dùng đo precision/recall.</li>
+<li><code>pairs.pair2</code>: UN <code>IT_NET_BBND</code> (mức <code>ANYS</code>, <code>PER_100_POP</code>) ↔ WB <code>IT.NET.BBND</code> (<code>COUNT</code>) — demo chặn đơn vị.</li>
+<li><code>overall_dimensions</code> là bộ lọc lấy mức tổng; giá trị thực tế được in và ghi vào manifest.</li>
+</ul>
+<h2 id="7-tach-bo-phat-hien-khoi-anh-gia">7. Tách bộ phát hiện khỏi đánh giá</h2>
+<ul>
+<li><code>src/rules.py</code> chỉ nhận hai DataFrame và <code>rules</code>; không đọc <code>data/eval/</code>, không import <code>inject</code>.</li>
+<li><code>src/inject.py</code> tạo bản sao lỗi + <code>ground_truth</code> (bảng <code>error_group, error_type, iso3, year,
+  source_file, source_row, old_value, new_value</code>).</li>
+<li><code>src/evaluate.py</code> là nơi duy nhất ghép cảnh báo với đáp án.</li>
+<li>Test <code>test_detector_does_not_import_inject</code> chặn hồi quy.</li>
+</ul>
+<p>Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu người dùng, vừa chạy trên dữ liệu tiêm lỗi.</p>
+<h2 id="8-rieng-tu-an-toan-ai">8. Riêng tư, an toàn, AI</h2>
+<ul>
+<li><strong>Cổng PII</strong>: <code>privacy.scan_dataframe</code> dò email, số điện thoại, số định danh, ngày sinh,
+  tên người. Có phát hiện → <code>PrivacyError</code> trước khi parse.</li>
+<li><strong>Xuất CSV</strong>: <code>privacy.safe_export</code> chỉ giữ cột cho phép và vô hiệu hóa công thức
+  (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>).</li>
+<li><strong>Nhật ký</strong>: <code>data/audit.sqlite3</code>, trigger chặn <code>UPDATE</code>/<code>DELETE</code>; sự kiện gồm <code>load_sample</code>,
+  <code>load_upload</code>, <code>detect</code>, <code>review</code>, <code>ai_explain</code>, <code>evaluation</code>.</li>
+<li><strong>AI</strong>: gửi tối đa headers + 3 dòng mẫu (mapping) hoặc evidence cảnh báo (giải thích);
+  không gửi toàn bộ bảng. Kết quả phải khớp schema JSON; gợi ý cột phải tồn tại trong file.
+  Thiếu key/lỗi/timeout/429/JSON hỏng → dự phòng từ đồng nghĩa hoặc mẫu tiếng Việt.
+  Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt.</li>
+</ul>
+<h2 id="9-cay-thu-muc">9. Cây thư mục</h2>
+<pre><code class="language-text">app.py                     # 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh
+src/
+  keys.py                  # mã địa phương
+  load.py                  # đọc CSV, ánh xạ, cặp mẫu
+  normalize.py             # schema chuẩn
+  merge.py                 # join, khử trùng
+  rules.py                 # 10 quy tắc + giải thích quy tắc
+  privacy.py               # PII + xuất an toàn
+  audit.py                 # SQLite append-only
+  ai.py                    # SubQ + dự phòng + cache
+  inject.py                # tiêm lỗi + ground truth
+  evaluate.py              # chấm điểm + báo cáo
+config/
+  sources.yaml             # cặp dữ liệu, chỉ tiêu, đơn vị
+  rules.yaml               # ngưỡng, mức độ, nhãn, version
+scripts/
+  fetch_data.py            # tải + snapshot + manifest
+  run_eval.py              # sinh báo cáo
+data/
+  raw/                     # 4 CSV + manifest.json (commit kèm repo)
+  eval/                    # sinh khi chạy, không commit
+reports/                   # metrics.json, rai_report.md, mẫu cảnh báo
+static/                    # web tĩnh sinh từ docs/, phục vụ tại /app/static/
+tests/                     # quy tắc, tiêm lỗi, AI, fetch
+docs/                      # tài liệu này
+</code></pre>
+<h2 id="10-chay-va-phu-thuoc">10. Chạy và phụ thuộc</h2>
+<ul>
+<li>Python 3.11+ (đã chạy với 3.14.3), thư viện: <code>pandas</code>, <code>streamlit</code>, <code>pyyaml</code>, <code>pycountry</code>,
+  <code>requests</code>, <code>python-dotenv</code>, <code>openai</code>, <code>pytest</code>; <code>markdown</code> chỉ dùng để build web tĩnh.</li>
+<li>Lệnh: <code>streamlit run app.py</code>, <code>python scripts/fetch_data.py --check</code>,
+  <code>python scripts/run_eval.py</code>, <code>python -m pytest -q</code>, <code>python scripts/build_docs.py</code>.</li>
+<li>Không cần mạng để demo: snapshot đã commit; AI không bắt buộc. Màn 6 cần
+  <code>static/index.html</code> (đã commit) và <code>.streamlit/config.toml</code> bật <code>server.enableStaticServing</code>.
+  Chạy Streamlit từ thư mục gốc để đọc được cấu hình này.</li>
+</ul>
+<h2 id="11-iem-mo-rong-du-kien">11. Điểm mở rộng dự kiến</h2>
+<ul>
+<li>Đổi "địa phương" từ quốc gia sang tỉnh/thành: thay bảng mã trong <code>src/keys.py</code>, giữ nguyên
+  khóa ghép và quy tắc.</li>
+<li>Thêm cặp chỉ tiêu: khai báo trong <code>config/sources.yaml</code>, không sửa code phát hiện.</li>
+<li>Thêm quy tắc: thêm hàm trong <code>src/rules.py</code>, ngưỡng + mức + nhãn trong <code>rules.yaml</code>,
+  tăng <code>version</code>, thêm ca dương/âm trong <code>tests/test_rules.py</code>.</li>
+<li>Thay SQLite bằng kho log tập trung: chỉ thay <code>src/audit.py</code>, giữ nguyên lời gọi.</li>
+</ul>
+</article>
+<div class="pager"><a href="01-chuc-nang-va-demo.html">← Chức năng &amp; demo</a><a href="03-user-flow.html">User flow →</a></div>
+<footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.
+Sơ đồ cần Internet để tải thư viện Mermaid.</footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { htmlLabels: true } });</script>
+</body>
+</html>

@@ -87,6 +87,143 @@ def finalize_alerts(alerts: list[dict], version: str) -> list[dict]:
     return alerts
 
 
+def _num(value: object) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float):
+        return f"{value:.4g}"
+    return str(value)
+
+
+def _where(alert: dict) -> str:
+    iso3, year = alert.get("iso3"), alert.get("year")
+    if iso3 and year is not None:
+        return f"địa phương {iso3}, năm {year}"
+    if iso3:
+        return f"địa phương {iso3}"
+    if year is not None:
+        return f"năm {year}"
+    return "mức bảng/cột (không gắn địa phương hay năm)"
+
+
+def explain_alert_rule(alert: dict, rules: dict) -> dict:
+    """Sinh lý do và hướng xử lý từ chính bằng chứng của cảnh báo, không dùng AI."""
+    e = alert.get("evidence") or {}
+    t = rules.get("thresholds") or {}
+    rule = alert.get("rule_id")
+    reasons: list[str] = []
+    fix = ""
+
+    if rule == "SCHEMA_COLUMN":
+        reasons.append(
+            f"Nguồn {e.get('side') or '?'} không có cột được gán cho vai trò "
+            f"'{e.get('role') or '?'}', hoặc người dùng chưa xác nhận ánh xạ."
+        )
+        if e.get("suggested_column"):
+            reasons.append(
+                f"Cột gần nhất theo từ đồng nghĩa là '{e['suggested_column']}' nhưng chưa được xác nhận."
+            )
+        fix = "Vào màn hình 2, chọn đúng cột cho vai trò này ở cả hai nguồn rồi đánh dấu xác nhận."
+    elif rule == "KEY_UNMAPPED":
+        reasons.append(
+            f"Mã gốc '{_num(e.get('entity_code_raw'))}' (tên '{_num(e.get('entity_name_raw'))}') "
+            f"không đổi được sang ISO3 theo kiểu mã '{_num(e.get('code_scheme'))}'."
+        )
+        fix = ("Kiểm tra kiểu mã đã chọn; sửa mã/tên về mã quốc gia hợp lệ, "
+               "hoặc loại dòng tổng hợp khu vực khỏi dữ liệu.")
+    elif rule == "KEY_NAME_MISMATCH":
+        reasons.append(
+            f"Mã '{_num(e.get('entity_code_raw'))}' cho ra {_num(e.get('code_iso3'))}, "
+            f"nhưng tên '{_num(e.get('entity_name_raw'))}' lại ứng với {_num(e.get('name_iso3'))}."
+        )
+        fix = "Đối chiếu lại mã và tên địa phương; một trong hai trường đang bị sai."
+    elif rule == "KEY_FORMAT":
+        reasons.append(
+            f"Mã '{_num(e.get('entity_code_raw'))}' sai định dạng chuẩn nhưng chuẩn hóa được "
+            f"thành '{_num(e.get('canonical_code'))}': {_num(e.get('format_note'))}."
+        )
+        fix = "Không chặn ghép; nên sửa định dạng ngay ở nguồn để tránh nhầm lẫn sau này."
+    elif rule == "KEY_DUPLICATE":
+        kind = e.get("duplicate_kind")
+        detail = ("các dòng trùng hoàn toàn về giá trị" if kind == "exact"
+                  else "các dòng có cùng khóa nhưng giá trị khác nhau (mâu thuẫn)")
+        reasons.append(
+            f"Có {_num(e.get('row_count'))} dòng cùng khóa {alert.get('iso3')}/{alert.get('year')} "
+            f"trong {alert.get('source_file')}: {detail}; giá trị: "
+            f"{', '.join(_num(v) for v in (e.get('values') or []))}. "
+            "Hệ thống giữ dòng đầu tiên để ghép nên các dòng còn lại không tham gia so sánh."
+        )
+        fix = "Xác định dòng đúng theo đơn vị/phân tổ rồi loại bỏ hoặc gộp các dòng trùng."
+    elif rule == "PERIOD_MISSING_ONE":
+        reasons.append(
+            f"Năm {alert.get('year')} có trong nguồn {e.get('present_in')} "
+            f"(dòng {alert.get('source_file')}:{alert.get('source_row')}) nhưng không có trong "
+            f"nguồn {e.get('missing_in')}"
+            + (f" (file {e['missing_source_file']})." if e.get("missing_source_file") else ".")
+        )
+        fix = ("Kiểm tra nguồn thiếu: có thể năm đó chưa được tải hoặc chỉ tiêu không được thu thập; "
+               "nếu có dữ liệu, bổ sung rồi chạy lại.")
+    elif rule == "PERIOD_GAP_BOTH":
+        reasons.append(
+            f"Hai nguồn có dữ liệu ở {e.get('prev_year')} và {e.get('next_year')}, "
+            f"nhưng cả hai đều không có năm {alert.get('year')}."
+        )
+        fix = "Đây là khoảng trống thật của dữ liệu nguồn, không phải lỗi ghép; ghi nhận khi so sánh."
+    elif rule == "UNIT_DECLARED_MISMATCH":
+        reasons.append(
+            f"Chỉ tiêu '{e.get('indicator')}' được khai báo đơn vị A = "
+            f"{', '.join(map(str, e.get('units_a') or []))}, "
+            f"B = {', '.join(map(str, e.get('units_b') or []))}."
+        )
+        if UNIT_UNKNOWN in (e.get("units_a") or []) or UNIT_UNKNOWN in (e.get("units_b") or []):
+            reasons.append("Một bên chưa được chọn đơn vị nên không thể đối chiếu.")
+        fix = ("Chọn đúng đơn vị ở màn hình 2 hoặc quy đổi hai nguồn về cùng đơn vị; "
+               "các quy tắc so sánh giá trị đang bị chặn cho chỉ tiêu này.")
+    elif rule == "UNIT_SCALE_SUSPECT":
+        if e.get("reason") == "percent_out_of_range":
+            reasons.append(
+                f"Đơn vị là % nhưng giá trị A = {_num(e.get('value_a'))}, "
+                f"B = {_num(e.get('value_b'))} nằm ngoài [{_num(e.get('percent_min'))}, "
+                f"{_num(e.get('percent_max'))}]."
+            )
+        else:
+            tolerance = e.get("tolerance")
+            reasons.append(
+                f"Giá trị A = {_num(e.get('value_a'))}, B = {_num(e.get('value_b'))}; "
+                f"tỷ số A/B = {_num(e.get('ratio'))} gần đúng hệ số {_num(e.get('factor'))} "
+                f"(sai khác cho phép "
+                f"{f'{tolerance:.0%}' if isinstance(tolerance, (int, float)) else '—'}), "
+                f"tức một nguồn đang dùng đơn vị lớn/nhỏ hơn {_num(e.get('factor'))} lần."
+            )
+        fix = "Xác minh đơn vị thực tế của từng nguồn và quy đổi về cùng một đơn vị trước khi so sánh."
+    elif rule == "VALUE_DIFF":
+        if e.get("unit") == "PERCENT":
+            reasons.append(
+                f"A = {_num(e.get('value_a'))}, B = {_num(e.get('value_b'))}; lệch "
+                f"{_num(e.get('diff'))} điểm % vượt ngưỡng {_num(t.get('value_diff_pct_points'))} điểm %."
+            )
+        else:
+            diff = e.get("diff")
+            threshold = t.get("value_diff_relative")
+            reasons.append(
+                f"A = {_num(e.get('value_a'))}, B = {_num(e.get('value_b'))}; lệch tương đối "
+                f"{f'{diff:.1%}' if isinstance(diff, float) else _num(diff)} vượt ngưỡng "
+                f"{f'{threshold:.0%}' if isinstance(threshold, float) else _num(threshold)}."
+            )
+        fix = ("Kiểm tra lại bản ghi ở cả hai nguồn; nếu đơn vị đã đúng thì đây là mâu thuẫn số liệu "
+               "cần đối chiếu thủ công.")
+    else:
+        reasons.append("Không có mô tả chi tiết cho quy tắc này.")
+        fix = "Xem bằng chứng gốc và đối chiếu thủ công."
+
+    return {
+        "where": _where(alert),
+        "summary": reasons[0] if reasons else "",
+        "reasons": reasons,
+        "fix": fix,
+    }
+
+
 def schema_alerts(schema_issues: list[dict] | None, rules: dict) -> list[dict]:
     alerts: list[dict] = []
     version = rules["version"]

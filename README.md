@@ -74,17 +74,35 @@ Snapshot trong `data/raw/` được commit kèm repo để demo không cần m�
 ghi URL, tham số, thời điểm tải, SHA-256, số hàng, giá trị thực tế của các chiều phân tổ, mã
 không ánh xạ và tổng hợp đã loại.
 
-## Giao diện 5 màn hình
+## Tài liệu chi tiết
+
+- [`docs/01-chuc-nang-va-demo.md`](docs/01-chuc-nang-va-demo.md) — từng chức năng, phần demo
+  tương ứng, kịch bản demo 3 phút.
+- [`docs/02-kien-truc.md`](docs/02-kien-truc.md) — kiến trúc module, pipeline, hợp đồng dữ liệu.
+- [`docs/03-user-flow.md`](docs/03-user-flow.md) — luồng 5 màn nghiệp vụ và màn tài liệu,
+  nhánh lỗi, trạng thái phiên.
+- [`docs/04-responsible-ai.md`](docs/04-responsible-ai.md) — cách đo 7 tiêu chí Responsible AI,
+  công thức, số liệu thật, cách tái lập và hạn chế.
+
+Bản web tĩnh của các tài liệu: mở `static/index.html`, hoặc sinh lại bằng
+`python scripts/build_docs.py` (sơ đồ Mermaid cần Internet để tải thư viện). Bản này cũng
+được nhúng trong Streamlit ở màn **6. Tài liệu** qua `st.iframe`.
+
+## Giao diện 6 màn hình
 
 1. **Nạp dữ liệu** — chọn cặp mẫu hoặc tải hai CSV; hiện số hàng, SHA-256, kết quả quét riêng tư.
    File có email/số điện thoại/tên người bị từ chối trước khi xử lý.
 2. **Ánh xạ cột và đơn vị** — gợi ý tự động bằng từ đồng nghĩa hoặc SubQ; người dùng sửa và xác nhận.
-3. **Kết quả** — thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; xem hàng gốc hai nguồn,
-   ngưỡng, bằng chứng, nút giải thích bằng AI; bảng xếp hạng loại `BLOCK`/`MISSING` kèm lý do.
+3. **Kết quả** — thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; bảng cảnh báo có cột
+   `ly_do`, mở cảnh báo thấy ngay lý do đầy đủ + hướng xử lý do quy tắc sinh từ bằng chứng (không cần AI);
+   xem hàng gốc hai nguồn, ngưỡng, bằng chứng; nút AI chỉ để viết lại thành đoạn văn dài hơn;
+   bảng xếp hạng loại `BLOCK`/`MISSING` kèm lý do.
 4. **Duyệt** — bắt buộc tên người duyệt; Xác nhận lỗi / Bỏ qua (bắt buộc lý do) / Cần kiểm tra thêm;
    xuất danh sách duyệt và bảng ghép có `quality_flag`.
 5. **Đánh giá** — chạy bộ tiêm lỗi seed 101–105, hiện precision/recall, công bằng, chống chịu,
    riêng tư, an toàn, nhật ký.
+6. **Tài liệu** — nhúng bản web tĩnh của 4 tài liệu và đề bài bằng `st.iframe`, cao gần trọn
+   màn hình; nút sidebar "Mở tài liệu toàn màn hình" mở `static/index.html` trong tab mới.
 
 **Kịch bản demo 3 phút:** nạp `pair2` → xác nhận ánh xạ → ứng dụng báo `UNIT_DECLARED_MISMATCH`
 (`PER_100_POP` vs `COUNT`) và chặn so sánh → mở một cảnh báo xem hai hàng gốc → ghi quyết định của
@@ -93,6 +111,8 @@ người duyệt → tải CSV và mở nhật ký.
 ## Quy tắc và ngưỡng
 
 Mọi ngưỡng, mức độ và mô tả nằm trong `config/rules.yaml` kèm `version`; đổi ngưỡng phải tăng version.
+Giao diện hiển thị tên tiếng Việt lấy từ `labels_vi`; mã quy tắc (`KEY_UNMAPPED`, `VALUE_DIFF`, …) vẫn
+giữ trong cảnh báo, nhật ký và báo cáo để truy vết.
 
 | Mã | Nội dung | Mức mặc định |
 | --- | --- | --- |
@@ -150,7 +170,7 @@ Seed hiệu chỉnh 1–3; seed đánh giá 101–105.
 ## Cấu trúc
 
 ```text
-app.py                 # Streamlit 5 màn hình
+app.py                 # 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh
 src/
   keys.py              # M49/ISO2/ISO3 → ISO3, tên → ISO3
   load.py              # đọc CSV, ánh xạ cột, nạp cặp mẫu
@@ -172,6 +192,7 @@ data/raw/              # snapshot CSV + manifest
 data/eval/             # bản sao tiêm lỗi theo seed
 reports/               # rai_report.md, metrics.json, mẫu cảnh báo có sẵn
 tests/                 # quy tắc, tiêm lỗi, AI, riêng tư, fetch
+docs/                  # chức năng + demo, kiến trúc, user flow, Responsible AI
 ```
 
 ## Hạn chế

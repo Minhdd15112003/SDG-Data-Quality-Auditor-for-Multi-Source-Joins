@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tài liệu dự án – SDG 17 Data Quality</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6572;
+  --line: #dfe4ea; --accent: #0b6bcb; --accent-soft: #e8f1fb;
+  --code-bg: #f2f4f7; --warn: #8a5a00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65; font-size: 16px;
+}
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: #101a26; color: #cfd8e3; padding: 24px 18px; border-right: 1px solid #0a121b;
+}
+nav.side .brand { font-weight: 700; color: #fff; font-size: 17px; margin-bottom: 4px; }
+nav.side .sub { color: #8fa0b3; font-size: 12.5px; margin-bottom: 20px; }
+nav.side a {
+  display: block; color: #cfd8e3; text-decoration: none; padding: 9px 12px;
+  border-radius: 8px; margin-bottom: 3px; font-size: 14.5px;
+}
+nav.side a:hover { background: #1b2a3a; color: #fff; }
+nav.side a.active { background: var(--accent); color: #fff; font-weight: 600; }
+nav.side .group { color: #7d8ea1; font-size: 11.5px; letter-spacing: .08em;
+  text-transform: uppercase; margin: 20px 12px 8px; }
+main { padding: 40px 48px 80px; }
+article {
+  max-width: 960px; margin: 0 auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 40px 48px;
+  box-shadow: 0 8px 28px rgba(16, 26, 38, .05);
+}
+h1, h2, h3, h4 { line-height: 1.3; }
+h1 { font-size: 30px; margin: 0 0 20px; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 18.5px; margin: 24px 0 8px; }
+h4 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 5px 0; }
+ul li::marker { color: var(--accent); }
+code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 13.5px;
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+pre {
+  background: #0f1720; color: #e6edf3; padding: 16px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--accent-soft); }
+tr:nth-child(even) td { background: #fafbfc; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: #23384f;
+}
+blockquote p { margin: 4px 0; }
+.mermaid {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 18px 0; text-align: center; overflow-x: auto;
+}
+footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.pager { max-width: 960px; margin: 22px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pager a { text-decoration: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.side { position: static; height: auto; }
+  main { padding: 20px 14px 50px; }
+  article { padding: 24px 18px; }
+}
+@media print {
+  nav.side, .pager, footer.note { display: none; }
+  body { background: #fff; }
+  .layout { display: block; }
+  article { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="brand">SDG 17 · Data Quality</div>
+  <div class="sub">Tài liệu đồ án · Responsible AI</div>
+  <div class="group">Tài liệu</div>
+  <a href="index.html" class="active">Tổng quan</a>
+  <a href="01-chuc-nang-va-demo.html">Chức năng &amp; demo</a>
+  <a href="02-kien-truc.html">Kiến trúc</a>
+  <a href="03-user-flow.html">User flow</a>
+  <a href="04-responsible-ai.html">Responsible AI</a>
+  <a href="InitPrompt.html">Đề bài gốc</a>
+</nav>
+<main>
+<article>
+<h1 id="tai-lieu-du-an">Tài liệu dự án</h1>
+<p>Bốn tài liệu, đọc theo thứ tự khi bảo vệ đồ án:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Nội dung</th>
+<th>Dùng khi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="01-chuc-nang-va-demo.html"><code>01-chuc-nang-va-demo.md</code></a></td>
+<td>Từng chức năng, nơi cài đặt, đoạn demo ứng với chức năng nào, kịch bản 3 phút</td>
+<td>Trình diễn và trả lời "chức năng này nằm ở đâu"</td>
+</tr>
+<tr>
+<td><a href="02-kien-truc.html"><code>02-kien-truc.md</code></a></td>
+<td>Kiến trúc module, pipeline, hợp đồng dữ liệu, cấu hình, ranh giới AI/riêng tư</td>
+<td>Trả lời "hệ thống tổ chức thế nào"</td>
+</tr>
+<tr>
+<td><a href="03-user-flow.html"><code>03-user-flow.md</code></a></td>
+<td>Luồng 5 màn nghiệp vụ + màn tài liệu, nhánh lỗi, trạng thái phiên, 3 kịch bản sử dụng</td>
+<td>Trả lời "người dùng đi qua những bước nào"</td>
+</tr>
+<tr>
+<td><a href="04-responsible-ai.html"><code>04-responsible-ai.md</code></a></td>
+<td>7 tiêu chí Responsible AI: định nghĩa, công thức, code, số liệu thật, cách tái lập, hạn chế</td>
+<td>Trả lời "đánh giá Responsible AI thế nào"</td>
+</tr>
+</tbody>
+</table>
+<p>Tài liệu gốc của đề bài: <a href="InitPrompt.html"><code>InitPrompt.md</code></a>. Báo cáo sinh tự động:
+<code>reports/rai_report.md</code>, số liệu máy đọc: <code>reports/metrics.json</code>.</p>
+<p>Bản web tĩnh: mở <a href="../static/index.html"><code>static/index.html</code></a>, sinh lại bằng
+<code>python scripts/build_docs.py</code>. Bản này cũng được nhúng trong ứng dụng ở màn 6.</p>
+<p>Chạy nhanh:</p>
+<pre><code class="language-powershell">python scripts/fetch_data.py --check
+python -m pytest -q
+python scripts/run_eval.py
+streamlit run app.py
+</code></pre>
+</article>
+<div class="pager"><span></span><a href="01-chuc-nang-va-demo.html">Chức năng &amp; demo →</a></div>
+<footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.
+Sơ đồ cần Internet để tải thư viện Mermaid.</footer>
+</main>
+</div>
+
+</body>
+</html>

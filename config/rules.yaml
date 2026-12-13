@@ -39,3 +39,16 @@ descriptions:
   UNIT_DECLARED_MISMATCH: "Đơn vị khai báo của hai nguồn khác nhau hoặc chưa được chọn."
   UNIT_SCALE_SUSPECT: "Tỷ số hai giá trị lệch đúng bậc 10/100/1000 hoặc giá trị phần trăm nằm ngoài 0-100."
   VALUE_DIFF: "Chênh lệch giữa hai nguồn vượt ngưỡng và không theo mẫu đổi đơn vị."
+
+# Tên hiển thị trên giao diện; mã quy tắc vẫn dùng trong code, cảnh báo và báo cáo.
+labels_vi:
+  SCHEMA_COLUMN: "Thiếu cột hoặc chưa xác nhận ánh xạ"
+  KEY_UNMAPPED: "Mã địa phương không ánh xạ"
+  KEY_NAME_MISMATCH: "Mã và tên địa phương lệch nhau"
+  KEY_FORMAT: "Mã địa phương sai định dạng"
+  KEY_DUPLICATE: "Trùng khóa trong một nguồn"
+  PERIOD_MISSING_ONE: "Thiếu năm ở một nguồn"
+  PERIOD_GAP_BOTH: "Cả hai nguồn đều thiếu năm"
+  UNIT_DECLARED_MISMATCH: "Đơn vị khai báo khác nhau"
+  UNIT_SCALE_SUSPECT: "Nghi sai bậc đơn vị"
+  VALUE_DIFF: "Giá trị hai nguồn lệch nhau"

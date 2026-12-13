@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chức năng, demo và cách đối chiếu – SDG 17 Data Quality</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6572;
+  --line: #dfe4ea; --accent: #0b6bcb; --accent-soft: #e8f1fb;
+  --code-bg: #f2f4f7; --warn: #8a5a00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65; font-size: 16px;
+}
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: #101a26; color: #cfd8e3; padding: 24px 18px; border-right: 1px solid #0a121b;
+}
+nav.side .brand { font-weight: 700; color: #fff; font-size: 17px; margin-bottom: 4px; }
+nav.side .sub { color: #8fa0b3; font-size: 12.5px; margin-bottom: 20px; }
+nav.side a {
+  display: block; color: #cfd8e3; text-decoration: none; padding: 9px 12px;
+  border-radius: 8px; margin-bottom: 3px; font-size: 14.5px;
+}
+nav.side a:hover { background: #1b2a3a; color: #fff; }
+nav.side a.active { background: var(--accent); color: #fff; font-weight: 600; }
+nav.side .group { color: #7d8ea1; font-size: 11.5px; letter-spacing: .08em;
+  text-transform: uppercase; margin: 20px 12px 8px; }
+main { padding: 40px 48px 80px; }
+article {
+  max-width: 960px; margin: 0 auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 40px 48px;
+  box-shadow: 0 8px 28px rgba(16, 26, 38, .05);
+}
+h1, h2, h3, h4 { line-height: 1.3; }
+h1 { font-size: 30px; margin: 0 0 20px; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 18.5px; margin: 24px 0 8px; }
+h4 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 5px 0; }
+ul li::marker { color: var(--accent); }
+code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 13.5px;
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+pre {
+  background: #0f1720; color: #e6edf3; padding: 16px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--accent-soft); }
+tr:nth-child(even) td { background: #fafbfc; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: #23384f;
+}
+blockquote p { margin: 4px 0; }
+.mermaid {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 18px 0; text-align: center; overflow-x: auto;
+}
+footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.pager { max-width: 960px; margin: 22px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pager a { text-decoration: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.side { position: static; height: auto; }
+  main { padding: 20px 14px 50px; }
+  article { padding: 24px 18px; }
+}
+@media print {
+  nav.side, .pager, footer.note { display: none; }
+  body { background: #fff; }
+  .layout { display: block; }
+  article { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="brand">SDG 17 · Data Quality</div>
+  <div class="sub">Tài liệu đồ án · Responsible AI</div>
+  <div class="group">Tài liệu</div>
+  <a href="index.html">Tổng quan</a>
+  <a href="01-chuc-nang-va-demo.html" class="active">Chức năng &amp; demo</a>
+  <a href="02-kien-truc.html">Kiến trúc</a>
+  <a href="03-user-flow.html">User flow</a>
+  <a href="04-responsible-ai.html">Responsible AI</a>
+  <a href="InitPrompt.html">Đề bài gốc</a>
+</nav>
+<main>
+<article>
+<h1 id="chuc-nang-demo-va-cach-oi-chieu">Chức năng, demo và cách đối chiếu</h1>
+<p>Tài liệu này liệt kê từng chức năng của nguyên mẫu, nơi cài đặt, và cách một đoạn demo
+tương ứng với chức năng nào. Số liệu demo lấy từ snapshot đang commit; nếu tải lại dữ liệu
+thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ nguyên.</p>
+<h2 id="1-danh-sach-chuc-nang">1. Danh sách chức năng</h2>
+<table>
+<thead>
+<tr>
+<th>Mã</th>
+<th>Chức năng</th>
+<th>Màn hình</th>
+<th>Cài đặt chính</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Nạp cặp mẫu có sẵn hoặc hai file CSV; chặn dữ liệu cá nhân; hiện số hàng, SHA-256</td>
+<td>1. Nạp dữ liệu</td>
+<td><code>app.screen_load</code>, <code>load.load_sample_pair</code>, <code>load.scan_upload</code>, <code>privacy.scan_dataframe</code></td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị, khoảng năm</td>
+<td>2. Ánh xạ cột và đơn vị</td>
+<td><code>app.screen_mapping</code>, <code>load.suggest_mapping</code>, <code>ai.suggest_mapping</code></td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Chuẩn hóa hai bảng về cùng schema, đổi M49/ISO2/ISO3 → ISO3, parse số/năm/chiều</td>
+<td>nền</td>
+<td><code>load.frame_from_mapping</code>, <code>normalize.normalize_frame</code>, <code>keys.normalize_code</code></td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Phát hiện lỗi khóa: không ánh xạ, mã–tên lệch, sai định dạng, trùng khóa</td>
+<td>3. Kết quả</td>
+<td><code>rules.key_alerts</code>, <code>rules.duplicate_alerts</code>, <code>keys.iso3_from_name</code></td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Phát hiện lỗi kỳ: thiếu năm ở một nguồn, cả hai nguồn đều thiếu</td>
+<td>3. Kết quả</td>
+<td><code>rules.period_alerts</code></td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Phát hiện lỗi đơn vị: khai báo khác nhau, nghi sai bậc 10/100/1000, % ngoài 0–100</td>
+<td>3. Kết quả</td>
+<td><code>rules.unit_alerts</code>, <code>rules.value_alerts</code></td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Phát hiện lệch giá trị vượt ngưỡng và lỗi schema/cột</td>
+<td>3. Kết quả</td>
+<td><code>rules.value_alerts</code>, <code>rules.schema_alerts</code></td>
+</tr>
+<tr>
+<td>F8</td>
+<td>Ghép ngoài, chống nhân dòng khi trùng khóa, gắn <code>quality_flag</code> + lý do, tính dòng mất nếu inner join</td>
+<td>3. Kết quả</td>
+<td><code>merge.outer_join</code>, <code>merge.deduplicate</code>, <code>rules.apply_quality_flags</code></td>
+</tr>
+<tr>
+<td>F9</td>
+<td>Duyệt kết quả: lọc, xem hàng gốc hai nguồn, lý do đầy đủ do quy tắc sinh, bằng chứng, bảng xếp hạng, AI tùy chọn</td>
+<td>3. Kết quả</td>
+<td><code>app.screen_results</code>, <code>rules.explain_alert_rule</code></td>
+</tr>
+<tr>
+<td>F10</td>
+<td>Danh sách cần duyệt: bắt buộc người duyệt; quyết định Xác nhận/Bỏ qua/Cần kiểm tra; xuất CSV</td>
+<td>4. Duyệt</td>
+<td><code>app.screen_review</code>, <code>privacy.safe_export</code>, <code>audit.log_event</code></td>
+</tr>
+<tr>
+<td>F11</td>
+<td>Đánh giá Responsible AI: tiêm lỗi có đáp án, precision/recall, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit</td>
+<td>5. Đánh giá</td>
+<td><code>inject.inject_pair</code>, <code>evaluate.run_all</code>, <code>scripts/run_eval.py</code></td>
+</tr>
+<tr>
+<td>F12</td>
+<td>Quản trị: snapshot + manifest, nhật ký append-only, cache AI có metadata, phiên bản quy tắc</td>
+<td>nền + 5</td>
+<td><code>scripts/fetch_data.py</code>, <code>audit.log_event</code>, <code>ai</code> cache, <code>config/rules.yaml</code></td>
+</tr>
+</tbody>
+</table>
+<p>Mỗi cảnh báo mang đủ: <code>alert_id, rule_id, severity, iso3, year, source_file, source_row,
+raw_rows, evidence, rule_version</code>. Giao diện hiển thị tên tiếng Việt (<code>labels_vi</code>), còn mã
+quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
+<h2 id="2-tung-chuc-nang-lam-gi">2. Từng chức năng làm gì</h2>
+<h3 id="f1-nap-du-lieu-man-1">F1 – Nạp dữ liệu (màn 1)</h3>
+<ul>
+<li>Hai chế độ: chọn <code>pair1</code>/<code>pair2</code> (đọc CSV trong <code>data/raw/</code> kèm manifest) hoặc tải hai file CSV.</li>
+<li>File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người <strong>trước khi</strong> parse.
+  Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.</li>
+<li>Giới hạn 20 MB (<code>rules.yaml → max_file_mb</code>), từ chối file rỗng hoặc encoding lạ.</li>
+<li>Hiển thị số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối chiếu với manifest.</li>
+</ul>
+<h3 id="f2-anh-xa-cot-va-on-vi-man-2">F2 – Ánh xạ cột và đơn vị (màn 2)</h3>
+<ul>
+<li>Bảy vai trò: <code>entity_code, entity_name, year, value, indicator, dimensions, unit</code>;
+  ba vai trò bắt buộc: <code>entity_code, year, value</code>.</li>
+<li>Gợi ý mặc định bằng danh sách từ đồng nghĩa (<code>src/load.py → SYNONYMS</code>), kể cả tên cột đổi
+  thành <code>gia_tri</code> vẫn nhận ra vai trò <code>value</code>.</li>
+<li>Nút "Gợi ý ánh xạ bằng AI" chỉ điền gợi ý; cột gợi ý phải tồn tại trong file, người dùng vẫn
+  phải xác nhận bằng checkbox.</li>
+<li>Chọn kiểu mã (<code>auto/m49/iso3/iso2</code>), đơn vị khai báo, khoảng năm so sánh.</li>
+<li>Thiếu cột bắt buộc hoặc chưa xác nhận → <code>SCHEMA_COLUMN</code> (BLOCK) và chặn so sánh.</li>
+</ul>
+<h3 id="f3-chuan-hoa">F3 – Chuẩn hóa</h3>
+<ul>
+<li>Schema chung: <code>source_id, source_file, source_row, entity_code_raw, entity_name_raw, iso3,
+  year, indicator, dimensions, value_raw, value, unit</code>.</li>
+<li><code>source_row</code> là số dòng trong CSV gốc; không sửa giá trị gốc, chỉ thêm cột chuẩn hóa.</li>
+<li>M49 được đệm 3 chữ số rồi đổi ISO3 (<code>4</code>, <code>004</code> → <code>AFG</code>); mã vùng/tổng hợp không đổi được
+  sẽ thành <code>iso3 = None</code> và bị loại khỏi phép ghép.</li>
+<li>Khóa ghép: <code>(iso3, year, indicator, dimensions)</code>.</li>
+</ul>
+<h3 id="f4f7-bo-quy-tac-10-quy-tac-configrulesyaml-v100">F4–F7 – Bộ quy tắc (10 quy tắc, <code>config/rules.yaml</code> v1.0.0)</h3>
+<table>
+<thead>
+<tr>
+<th>Tên hiển thị</th>
+<th>Mã</th>
+<th>Mức</th>
+<th>Nhóm đánh giá</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thiếu cột hoặc chưa xác nhận ánh xạ</td>
+<td><code>SCHEMA_COLUMN</code></td>
+<td>BLOCK</td>
+<td>schema</td>
+</tr>
+<tr>
+<td>Mã địa phương không ánh xạ</td>
+<td><code>KEY_UNMAPPED</code></td>
+<td>BLOCK</td>
+<td>key</td>
+</tr>
+<tr>
+<td>Mã và tên địa phương lệch nhau</td>
+<td><code>KEY_NAME_MISMATCH</code></td>
+<td>REVIEW</td>
+<td>key</td>
+</tr>
+<tr>
+<td>Mã địa phương sai định dạng</td>
+<td><code>KEY_FORMAT</code></td>
+<td>INFO</td>
+<td>format</td>
+</tr>
+<tr>
+<td>Trùng khóa trong một nguồn</td>
+<td><code>KEY_DUPLICATE</code></td>
+<td>BLOCK</td>
+<td>duplicate</td>
+</tr>
+<tr>
+<td>Thiếu năm ở một nguồn</td>
+<td><code>PERIOD_MISSING_ONE</code></td>
+<td>REVIEW</td>
+<td>period</td>
+</tr>
+<tr>
+<td>Cả hai nguồn đều thiếu năm</td>
+<td><code>PERIOD_GAP_BOTH</code></td>
+<td>REVIEW</td>
+<td>period</td>
+</tr>
+<tr>
+<td>Đơn vị khai báo khác nhau</td>
+<td><code>UNIT_DECLARED_MISMATCH</code></td>
+<td>BLOCK</td>
+<td>unit</td>
+</tr>
+<tr>
+<td>Nghi sai bậc đơn vị</td>
+<td><code>UNIT_SCALE_SUSPECT</code></td>
+<td>BLOCK</td>
+<td>unit</td>
+</tr>
+<tr>
+<td>Giá trị hai nguồn lệch nhau</td>
+<td><code>VALUE_DIFF</code></td>
+<td>REVIEW</td>
+<td>unit</td>
+</tr>
+</tbody>
+</table>
+<p>Ngưỡng thật: lệch % quá <strong>1 điểm %</strong>; lệch tương đối quá <strong>5%</strong>; hệ số nghi đổi bậc
+<strong>100 / 0.01 / 1000 / 0.001 / 1 000 000</strong> với dung sai tương đối 5%; % hợp lệ trong <strong>0–100</strong>.
+<code>UNIT_DECLARED_MISMATCH</code> chặn toàn bộ quy tắc giá trị của chỉ tiêu đó.</p>
+<h3 id="f8-ghep-va-gan-co">F8 – Ghép và gắn cờ</h3>
+<ul>
+<li>Outer join để không mất dòng âm thầm; trùng khóa được khử trước khi ghép (giữ dòng đầu,
+  toàn bộ hàng gốc nằm trong <code>raw_rows</code>/<code>evidence</code>).</li>
+<li><code>quality_flag</code>: <code>BLOCK</code> &gt; <code>REVIEW</code> &gt; <code>INFO</code> &gt; <code>MISSING</code> &gt; <code>OK</code>; kèm <code>quality_reason</code>.</li>
+<li>Thống kê <code>inner_loss_total</code> cho biết nếu dùng inner join sẽ mất bao nhiêu dòng.</li>
+</ul>
+<h3 id="f9-xem-ket-qua-man-3">F9 – Xem kết quả (màn 3)</h3>
+<ul>
+<li>Thẻ tổng quan: số cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join,
+  cảnh báo nếu so sánh giá trị đang bị chặn.</li>
+<li>Bảng cảnh báo có cột <strong>Loại lỗi</strong> (tên tiếng Việt) và <strong>Lý do</strong> rút gọn.</li>
+<li>Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" do <code>explain_alert_rule</code> sinh
+  từ chính <code>evidence</code>; bên phải là số liệu hai nguồn; below là hàng gốc hai nguồn cạnh nhau;
+  bằng chứng và ngưỡng nằm trong expander.</li>
+<li>Nút AI chỉ viết lại thành đoạn văn dài hơn, không cần để hiểu lý do.</li>
+<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code>, expander "Lý do các địa phương bị loại".</li>
+</ul>
+<h3 id="f10-duyet-man-4">F10 – Duyệt (màn 4)</h3>
+<ul>
+<li>Bắt buộc tên người duyệt; "Bỏ qua" bắt buộc lý do.</li>
+<li>Quyết định: Xác nhận lỗi / Bỏ qua / Cần kiểm tra thêm; lưu thời điểm UTC.</li>
+<li>Ghi audit <code>review</code> (alert_id, decision, reviewer).</li>
+<li>Xuất danh sách duyệt và bảng ghép <code>merged_quality.csv</code> qua <code>privacy.safe_export</code>:
+  chỉ cột cho phép, vô hiệu hóa công thức <code>= + - @</code>.</li>
+</ul>
+<h3 id="f11-anh-gia-responsible-ai-man-5">F11 – Đánh giá Responsible AI (màn 5)</h3>
+<ul>
+<li>Nút chạy <code>evaluate.run_all()</code>: tiêm lỗi seed 1–3 (hiệu chỉnh) và seed 101–105 (đánh giá),
+  chấm điểm, ghi <code>reports/rai_report.md</code>, <code>reports/metrics.json</code>.</li>
+<li>Bảng: precision/recall theo nhóm, công bằng top/bottom, 7 ca chống chịu, 3 ca riêng tư,
+  an toàn 223/223, giải thích 178/178, audit append-only.</li>
+<li>Chi tiết cách đo ở <code>docs/04-responsible-ai.md</code>.</li>
+</ul>
+<h3 id="f12-quan-tri">F12 – Quản trị</h3>
+<ul>
+<li><code>data/raw/manifest.json</code>: URL, tham số, thời điểm tải, SHA-256, số hàng, số địa phương,
+  danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.</li>
+<li><code>data/audit.sqlite3</code>: bảng chỉ ghi thêm; trigger chặn <code>UPDATE</code>/<code>DELETE</code>.</li>
+<li>Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.</li>
+<li><code>rules.yaml</code> có <code>version</code>; đổi ngưỡng phải tăng version.</li>
+</ul>
+<h2 id="3-oan-demo-ung-voi-chuc-nang-nao">3. Đoạn demo ứng với chức năng nào</h2>
+<p>Câu mô tả demo:</p>
+<blockquote>
+<p>Tải hai bảng CSV → phát hiện lỗi khi ghép → hiện hàng gốc, loại lỗi và danh sách cần duyệt.
+Demo ca hai bảng dùng đơn vị khác nhau.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>Phần của câu</th>
+<th>Chức năng</th>
+<th>Thao tác trên giao diện</th>
+<th>Kết quả thấy được</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Tải hai bảng CSV"</td>
+<td>F1, F2, F3</td>
+<td>Màn 1 chọn <code>pair2</code> → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 xác nhận ánh xạ</td>
+<td>4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT</td>
+</tr>
+<tr>
+<td>"phát hiện lỗi khi ghép"</td>
+<td>F4–F8</td>
+<td>Màn 2 bấm "Chạy kiểm tra chất lượng"</td>
+<td>64 cảnh báo: 12 BLOCK, 52 REVIEW; 1.905 khóa ghép được; 506 dòng mất nếu inner join</td>
+</tr>
+<tr>
+<td>"hiện hàng gốc"</td>
+<td>F9</td>
+<td>Màn 3 chọn một cảnh báo</td>
+<td>Bảng hàng gốc hai nguồn cạnh nhau, kèm <code>source_file</code> + <code>source_row</code></td>
+</tr>
+<tr>
+<td>"loại lỗi"</td>
+<td>F9 (nhãn từ F12)</td>
+<td>Bảng cảnh báo và tiêu đề chi tiết</td>
+<td>Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc</td>
+</tr>
+<tr>
+<td>"danh sách cần duyệt"</td>
+<td>F10</td>
+<td>Màn 4 nhập người duyệt, chọn quyết định, ghi</td>
+<td>Bảng đã duyệt + 2 nút xuất CSV</td>
+</tr>
+<tr>
+<td>"hai bảng dùng đơn vị khác nhau"</td>
+<td>F6 + F8 + F9</td>
+<td><code>pair2</code>: A = <code>PER_100_POP</code>, B = <code>COUNT</code></td>
+<td><code>UNIT_DECLARED_MISMATCH</code> (BLOCK), banner "So sánh giá trị đang bị chặn: 17.6.1", không có <code>VALUE_DIFF</code> cho chỉ tiêu này</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-kich-ban-demo-3-phut-pair2">4. Kịch bản demo 3 phút (pair2)</h2>
+<pre><code class="language-text">Màn 1: chọn pair2 → Nạp cặp mẫu
+  → A: un_it_net_bbnd.csv 4.424 hàng; B: wb_it_net_bbnd.csv 2.387 hàng
+  → SHA A 15e76afabb98…, SHA B dc7b45fa9d8b…; quét riêng tư ĐẠT
+
+Màn 2: đơn vị A = PER_100_POP, B = COUNT
+  → tích &quot;Tôi đã kiểm tra và xác nhận…&quot; → Chạy kiểm tra chất lượng
+  → 64 cảnh báo (12 BLOCK, 52 REVIEW)
+
+Màn 3: lọc &quot;Đơn vị khai báo khác nhau&quot;
+  → lý do: &quot;Chỉ tiêu '17.6.1' được khai báo đơn vị A = PER_100_POP, B = COUNT.&quot;
+  → hướng xử lý: chọn đúng đơn vị / quy đổi trước khi so sánh
+  → chọn một cảnh báo &quot;Thiếu năm ở một nguồn&quot; để xem hai hàng gốc
+
+Màn 4: nhập &quot;Nguyen Van A&quot; → chọn &quot;Xác nhận lỗi&quot; → Ghi quyết định
+  → tải review_queue.csv và merged_quality.csv
+
+Màn 5: xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
+</code></pre>
+<p>Phân bố cảnh báo thật của pair2 trên snapshot hiện tại:</p>
+<table>
+<thead>
+<tr>
+<th>Loại lỗi</th>
+<th>Số cảnh báo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cả hai nguồn đều thiếu năm</td>
+<td>46</td>
+</tr>
+<tr>
+<td>Mã địa phương không ánh xạ</td>
+<td>11</td>
+</tr>
+<tr>
+<td>Thiếu năm ở một nguồn</td>
+<td>6</td>
+</tr>
+<tr>
+<td>Đơn vị khai báo khác nhau</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>Sở dĩ nhiều <code>PERIOD_GAP_BOTH</code>: dữ liệu UN của series này chỉ có 2000–2024 và không liên tục
+cho mọi quốc gia; đây là khoảng trống thật, không phải lỗi ghép.</p>
+<h2 id="5-so-o-luong-chuc-nang">5. Sơ đồ luồng chức năng</h2>
+<div class="mermaid">flowchart LR
+    A[Nguồn A: UN SDG CSV] --> L[F1 Nạp + quét riêng tư]
+    B[Nguồn B: World Bank CSV] --> L
+    L --> M[F2 Ánh xạ cột, mã, đơn vị, năm]
+    M --> N[F3 Chuẩn hóa schema chung]
+    N --> K[F4 Lỗi khóa]
+    N --> P[F5 Lỗi kỳ]
+    N --> U[F6 Lỗi đơn vị]
+    K --> J[F8 Outer join + chống nhân dòng]
+    P --> J
+    U --> J
+    J --> V[F7 Lệch giá trị + schema]
+    V --> Q[Gắn quality_flag]
+    Q --> R[F9 Xem hàng gốc, loại lỗi, lý do]
+    R --> S[F10 Danh sách cần duyệt + xuất CSV]
+    R --> E[F11 Đánh giá Responsible AI]
+    N --> E
+    S --> T[F12 Audit + manifest + phiên bản]
+</div>
+<div class="mermaid">sequenceDiagram
+    actor U as Người dùng
+    participant S1 as Màn 1
+    participant S2 as Màn 2
+    participant R as rules.detect_all
+    participant S3 as Màn 3
+    participant S4 as Màn 4
+    U->>S1: chọn pair2 / tải 2 CSV
+    S1->>S1: quét PII, tính SHA
+    S1-->>U: số hàng, SHA, riêng tư ĐẠT
+    U->>S2: xác nhận ánh xạ + đơn vị + khoảng năm
+    S2->>R: detect_all(A, B, rules)
+    R-->>S2: alerts, merged, stats
+    S2-->>U: 64 cảnh báo, so sánh bị chặn do đơn vị
+    U->>S3: lọc, mở cảnh báo
+    S3-->>U: lý do, hướng xử lý, 2 hàng gốc
+    U->>S4: nhập người duyệt, chọn quyết định
+    S4-->>U: bảng đã duyệt + CSV xuất
+</div>
+<h2 id="6-cach-kiem-chung-khong-can-bam-giao-dien">6. Cách kiểm chứng không cần bấm giao diện</h2>
+<pre><code class="language-powershell"># 4 snapshot khớp manifest (SHA-256, số hàng)
+python scripts/fetch_data.py --check
+
+# Toàn bộ test quy tắc, tiêm lỗi, AI, fetch
+python -m pytest -q
+
+# Sinh lại metrics + báo cáo Responsible AI
+python scripts/run_eval.py
+</code></pre>
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 28 passed; báo cáo ghi 6 nhóm lỗi,
+công bằng top/bottom, 223/223 an toàn, 178/178 giải thích.</p>
+</article>
+<div class="pager"><a href="index.html">← Tổng quan</a><a href="02-kien-truc.html">Kiến trúc →</a></div>
+<footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.
+Sơ đồ cần Internet để tải thư viện Mermaid.</footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { htmlLabels: true } });</script>
+</body>
+</html>

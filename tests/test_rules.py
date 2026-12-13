@@ -7,7 +7,7 @@ import pytest
 
 from src.keys import normalize_code
 from src.normalize import normalize_frame
-from src.rules import detect_all, load_rules
+from src.rules import detect_all, explain_alert_rule, load_rules
 
 RULES = load_rules()
 BASE = {
@@ -151,3 +151,29 @@ def test_empty_mapping_does_not_crash(missing: list) -> None:
         a = a.iloc[0:0]
         b = b.iloc[0:0]
     assert detect_all(a, b, RULES)["alerts"] is not None
+
+
+def test_rule_based_explanation_covers_every_rule() -> None:
+    for rule in RULES["descriptions"]:
+        alert = {"rule_id": rule, "severity": "REVIEW", "iso3": None, "year": None,
+                 "source_file": None, "source_row": None, "evidence": {},
+                 "rule_version": RULES["version"]}
+        out = explain_alert_rule(alert, RULES)
+        assert out["reasons"] and out["fix"], rule
+        assert out["summary"] == out["reasons"][0]
+
+
+def test_explanation_shows_numbers_for_value_diff() -> None:
+    alert = {"rule_id": "VALUE_DIFF", "severity": "REVIEW", "iso3": "AFG", "year": 2020,
+             "source_file": "A.csv", "source_row": 2, "rule_version": RULES["version"],
+             "evidence": {"value_a": 10.0, "value_b": 12.5, "diff": 2.5,
+                          "threshold": 1.0, "unit": "PERCENT"}}
+    out = explain_alert_rule(alert, RULES)
+    assert "AFG, năm 2020" in out["where"]
+    assert "10" in out["summary"] and "12.5" in out["summary"] and "2.5" in out["summary"]
+
+
+def test_every_rule_has_vietnamese_label() -> None:
+    labels = RULES.get("labels_vi") or {}
+    assert set(labels) == set(RULES["descriptions"])
+    assert all(label and label != rule for rule, label in labels.items())

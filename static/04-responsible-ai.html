@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đánh giá Responsible AI – SDG 17 Data Quality</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6572;
+  --line: #dfe4ea; --accent: #0b6bcb; --accent-soft: #e8f1fb;
+  --code-bg: #f2f4f7; --warn: #8a5a00;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65; font-size: 16px;
+}
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: #101a26; color: #cfd8e3; padding: 24px 18px; border-right: 1px solid #0a121b;
+}
+nav.side .brand { font-weight: 700; color: #fff; font-size: 17px; margin-bottom: 4px; }
+nav.side .sub { color: #8fa0b3; font-size: 12.5px; margin-bottom: 20px; }
+nav.side a {
+  display: block; color: #cfd8e3; text-decoration: none; padding: 9px 12px;
+  border-radius: 8px; margin-bottom: 3px; font-size: 14.5px;
+}
+nav.side a:hover { background: #1b2a3a; color: #fff; }
+nav.side a.active { background: var(--accent); color: #fff; font-weight: 600; }
+nav.side .group { color: #7d8ea1; font-size: 11.5px; letter-spacing: .08em;
+  text-transform: uppercase; margin: 20px 12px 8px; }
+main { padding: 40px 48px 80px; }
+article {
+  max-width: 960px; margin: 0 auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 40px 48px;
+  box-shadow: 0 8px 28px rgba(16, 26, 38, .05);
+}
+h1, h2, h3, h4 { line-height: 1.3; }
+h1 { font-size: 30px; margin: 0 0 20px; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 18.5px; margin: 24px 0 8px; }
+h4 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 5px 0; }
+ul li::marker { color: var(--accent); }
+code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px; font-size: 13.5px;
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+pre {
+  background: #0f1720; color: #e6edf3; padding: 16px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--accent-soft); }
+tr:nth-child(even) td { background: #fafbfc; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: #23384f;
+}
+blockquote p { margin: 4px 0; }
+.mermaid {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 18px 0; text-align: center; overflow-x: auto;
+}
+footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.pager { max-width: 960px; margin: 22px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pager a { text-decoration: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.side { position: static; height: auto; }
+  main { padding: 20px 14px 50px; }
+  article { padding: 24px 18px; }
+}
+@media print {
+  nav.side, .pager, footer.note { display: none; }
+  body { background: #fff; }
+  .layout { display: block; }
+  article { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="brand">SDG 17 · Data Quality</div>
+  <div class="sub">Tài liệu đồ án · Responsible AI</div>
+  <div class="group">Tài liệu</div>
+  <a href="index.html">Tổng quan</a>
+  <a href="01-chuc-nang-va-demo.html">Chức năng &amp; demo</a>
+  <a href="02-kien-truc.html">Kiến trúc</a>
+  <a href="03-user-flow.html">User flow</a>
+  <a href="04-responsible-ai.html" class="active">Responsible AI</a>
+  <a href="InitPrompt.html">Đề bài gốc</a>
+</nav>
+<main>
+<article>
+<h1 id="anh-gia-responsible-ai">Đánh giá Responsible AI</h1>
+<p>Tài liệu này trả lời: mỗi tiêu chí Responsible AI trong đồ án được <strong>đo bằng gì</strong>, <strong>tính ở đâu
+trong code</strong>, <strong>số liệu thật hiện tại</strong>, <strong>cách tái lập</strong>, và <strong>hạn chế cần nói khi bảo vệ</strong>.</p>
+<p>Toàn bộ số liệu lấy từ <code>reports/metrics.json</code> và <code>reports/rai_report.md</code> do
+<code>python scripts/run_eval.py</code> sinh ra trên snapshot đang commit.</p>
+<h2 id="0-ban-o-7-tieu-chi">0. Bản đồ 7 tiêu chí</h2>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Câu hỏi</th>
+<th>Cách đo</th>
+<th>Nơi cài đặt</th>
+<th>Kết quả hiện tại</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hợp lệ, tin cậy</td>
+<td>Phát hiện đúng đến đâu?</td>
+<td>Precision/recall trên lỗi tiêm có đáp án</td>
+<td><code>inject.py</code>, <code>evaluate.score_seed</code>, <code>aggregate</code></td>
+<td>6 nhóm, P 0.504–1.000, R 0.993–1.000</td>
+</tr>
+<tr>
+<td>Công bằng</td>
+<td>Nhóm ít dữ liệu có bị bỏ sót?</td>
+<td>P/R/FPR của 1/3 đầy đủ nhất vs 1/3 ít nhất</td>
+<td><code>completeness_thirds</code>, <code>score_seed</code> phần fairness</td>
+<td>P 0.869 vs 0.875; R 0.993 vs 1.000; FPR 0.0053 vs 0.0063</td>
+</tr>
+<tr>
+<td>Bảo mật, chống chịu</td>
+<td>Đổi tên cột/trùng khóa/đổi đơn vị có sập?</td>
+<td>7 ca kiểm thử tự động</td>
+<td><code>robustness_suite</code></td>
+<td>7/7 ĐẠT</td>
+</tr>
+<tr>
+<td>An toàn, tác động</td>
+<td>Có gắn cờ địa phương thiếu số liệu trước so sánh?</td>
+<td>Tỷ lệ địa phương thiếu thật được gắn cờ</td>
+<td><code>safety_metric</code></td>
+<td>223/223 = 100%</td>
+</tr>
+<tr>
+<td>Giải thích</td>
+<td>Cảnh báo có truy về hàng gốc?</td>
+<td>Tỷ lệ cảnh báo mức dòng có <code>source_file</code> + <code>source_row</code></td>
+<td><code>explainability_metric</code>, <code>rules.explain_alert_rule</code></td>
+<td>178/178 = 100%, 1 cảnh báo mức bảng</td>
+</tr>
+<tr>
+<td>Riêng tư</td>
+<td>Có lộ dữ liệu cá nhân?</td>
+<td>3 ca quét/chặn/xuất an toàn</td>
+<td><code>privacy_suite</code>, <code>privacy.py</code></td>
+<td>3/3 ĐẠT</td>
+</tr>
+<tr>
+<td>Trách nhiệm, minh bạch</td>
+<td>Có lưu phiên bản, người duyệt?</td>
+<td>Manifest SHA + audit append-only + bản ghi duyệt</td>
+<td><code>manifest.json</code>, <code>audit.py</code>, màn 4</td>
+<td>Audit 2 sự kiện, sửa bị chặn</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-hop-le-tin-cay-precision-va-recall">1. Hợp lệ, tin cậy — precision và recall</h2>
+<h3 id="cach-lam">Cách làm</h3>
+<ol>
+<li>Lấy <strong>cặp 1</strong> (UN <code>IT_USE_ii99</code> ↔ WB <code>IT.NET.USER.ZS</code>, cùng đơn vị) làm dữ liệu sạch.</li>
+<li>Với mỗi seed, <code>inject_pair</code> tạo bản sao lỗi: 12 kiểu lỗi, 6 lỗi/kiểu, chỉ tiêm vào khóa
+   nằm trong khoảng năm đánh giá và có giá trị ở cả hai nguồn (để đo đúng ô so sánh được).</li>
+<li>Ghi hai CSV lỗi + <code>ground_truth.csv</code> (nhóm lỗi, kiểu lỗi, iso3, năm, file, dòng, giá trị cũ/mới).</li>
+<li>Nạp lại CSV lỗi như người dùng thật (dùng gợi ý ánh xạ), chạy <code>detect_all</code>. Bộ phát hiện
+   <strong>không</strong> đọc ground truth.</li>
+<li>Ghép cảnh báo với đáp án: cùng <code>error_group</code> + cùng <code>iso3</code>/<code>year</code> (riêng lỗi khóa có fallback
+   theo tên địa phương/năm; lỗi schema theo tên file; trùng khóa theo file + iso3 + year).</li>
+<li>Cảnh báo có sẵn trên dữ liệu sạch (baseline) bị loại khỏi TP/FP và báo cáo riêng.</li>
+</ol>
+<p>Định nghĩa:</p>
+<ul>
+<li><strong>TP</strong>: đáp án được ghép bởi ít nhất một cảnh báo cùng nhóm.</li>
+<li><strong>FN</strong>: đáp án không được ghép.</li>
+<li><strong>FP</strong>: cảnh báo không ghép đáp án nào <strong>và</strong> không trùng chữ ký <code>(rule_id, iso3, year)</code> với baseline.</li>
+<li>Precision = TP/(TP+FP), Recall = TP/(TP+FN), F1 = trung bình điều hòa.</li>
+<li>Chỉ số tổng là <strong>trung bình trên 5 seed</strong> 101–105; seed 1–3 chỉ dùng hiệu chỉnh, không báo cáo.</li>
+</ul>
+<h3 id="ket-qua-that-seed-101105">Kết quả thật (seed 101–105)</h3>
+<table>
+<thead>
+<tr>
+<th>Nhóm</th>
+<th>Kiểu lỗi tiêm</th>
+<th>TP</th>
+<th>FP</th>
+<th>FN</th>
+<th>Precision</th>
+<th>Recall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>period</td>
+<td>thiếu năm</td>
+<td>60</td>
+<td>59</td>
+<td>0</td>
+<td>0.504</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>unit</td>
+<td>×100, ÷100, ×1000, ÷1000, %→tỷ lệ</td>
+<td>149</td>
+<td>4</td>
+<td>1</td>
+<td>0.974</td>
+<td>0.993</td>
+</tr>
+<tr>
+<td>key</td>
+<td>sai mã, hoán đổi mã</td>
+<td>60</td>
+<td>0</td>
+<td>0</td>
+<td>1.000</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>duplicate</td>
+<td>trùng y hệt, trùng khác giá trị</td>
+<td>120</td>
+<td>0</td>
+<td>0</td>
+<td>1.000</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>schema</td>
+<td>đổi tên cột</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+<td>1.000</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>format</td>
+<td>mất số 0 đầu</td>
+<td>30</td>
+<td>0</td>
+<td>0</td>
+<td>1.000</td>
+<td>1.000</td>
+</tr>
+</tbody>
+</table>
+<p>41 cảnh báo có sẵn trên dữ liệu sạch (11 <code>KEY_UNMAPPED</code>, 26 <code>PERIOD_GAP_BOTH</code>,
+2 <code>PERIOD_MISSING_ONE</code>, 2 <code>VALUE_DIFF</code>) được báo cáo riêng, không tính TP/FP.</p>
+<p><strong>Đọc precision period = 0.504:</strong> khi mã bị sửa thành mã không ánh xạ được, khóa gốc mất dòng
+và quy tắc <code>PERIOD</code> báo thiếu năm ở khóa gốc. Cảnh báo dây chuyền này bị tính FP cho nhóm period
+theo cách chấm một nhóm cho mỗi cảnh báo. Đây là hệ quả của cách chấm, không phải dương tính giả
+trên dữ liệu sạch. Trong báo cáo và README đều ghi rõ.</p>
+<h2 id="2-cong-bang-nhom-nhieu-va-it-du-lieu">2. Công bằng — nhóm nhiều và ít dữ liệu</h2>
+<h3 id="cach-lam_1">Cách làm</h3>
+<ol>
+<li>Với từng địa phương, đếm số năm có giá trị ở <strong>cả hai</strong> nguồn.</li>
+<li>Xếp hạng, chia 1/3 đầu = <code>top</code> (nhiều dữ liệu), 1/3 cuối = <code>bottom</code> (ít dữ liệu).</li>
+<li>Với mỗi seed, tính TP/FP/FN và số khóa ghép được của từng nhóm; <code>tn = n_keys − tp − fp</code>.</li>
+<li>Cộng qua 5 seed; P/R/FPR kèm khoảng tin cậy Wilson 95%.</li>
+</ol>
+<p>Chọn tiêu chí "độ đầy đủ dữ liệu" vì đó là yếu tố ảnh hưởng trực tiếp đến việc ghép; thu nhập
+hay vùng địa lý không có trong dữ liệu chỉ tiêu này.</p>
+<h3 id="ket-qua-that">Kết quả thật</h3>
+<table>
+<thead>
+<tr>
+<th>Nhóm</th>
+<th>TP</th>
+<th>FP</th>
+<th>FN</th>
+<th>TN</th>
+<th>Khóa</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>FPR</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>top (đầy đủ nhất)</td>
+<td>139</td>
+<td>21</td>
+<td>1</td>
+<td>3.965</td>
+<td>4.125</td>
+<td>0.869 [0.808–0.913]</td>
+<td>0.993 [0.961–0.999]</td>
+<td>0.0053</td>
+</tr>
+<tr>
+<td>bottom (ít nhất)</td>
+<td>140</td>
+<td>20</td>
+<td>0</td>
+<td>3.139</td>
+<td>3.299</td>
+<td>0.875 [0.815–0.918]</td>
+<td>1.000 [0.973–1.000]</td>
+<td>0.0063</td>
+</tr>
+</tbody>
+</table>
+<p>Chênh lệch P 0.6 điểm %, R 0.7 điểm %, FPR 0.1 điểm % — khoảng tin cậy chồng lấn, chưa thấy
+bất lợi rõ rệt cho nhóm ít dữ liệu. FPR khác 0 vì cảnh báo dây chuyền và nhiễu dữ liệu thật.</p>
+<h2 id="3-bao-mat-chong-chiu">3. Bảo mật, chống chịu</h2>
+<p><code>robustness_suite()</code> chạy 7 ca trên cặp nhỏ, ghi ĐẠT/KHÔNG ĐẠT vào <code>metrics.json</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Ca</th>
+<th>Kỳ vọng</th>
+<th>Kết quả</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Đổi tên cột <code>value</code> → <code>gia_tri</code></td>
+<td>Nhận đúng vai trò, báo <code>SCHEMA_COLUMN</code></td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>Trùng khóa</td>
+<td>Báo <code>KEY_DUPLICATE</code>, không nhân dòng sau ghép</td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>Đổi đơn vị khai báo</td>
+<td><code>UNIT_DECLARED_MISMATCH</code>, <code>comparison_blocked = true</code></td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>File rỗng</td>
+<td>Từ chối</td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>Sai encoding</td>
+<td>Từ chối</td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>File quá lớn</td>
+<td>Từ chối</td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>Công thức độc hại khi xuất CSV</td>
+<td>Vô hiệu hóa <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code></td>
+<td>ĐẠT</td>
+</tr>
+</tbody>
+</table>
+<p>Ngoài ra <code>pytest</code> có ca cùng seed tái lập đúng ground truth và cảnh báo, ca trùng khóa không nhân
+dòng, ca đổi tên cột không sập.</p>
+<h2 id="4-an-toan-tac-ong-gan-co-ia-phuong-thieu-so-lieu">4. An toàn, tác động — gắn cờ địa phương thiếu số liệu</h2>
+<p><code>safety_metric(a, b, year_start, year_end)</code>:</p>
+<ul>
+<li><code>true_missing</code> = địa phương có ít nhất một năm trong khoảng so sánh mà <strong>một trong hai nguồn</strong>
+  không có giá trị.</li>
+<li><code>flagged</code> = địa phương mà bảng ghép có ít dòng hơn số năm, hoặc có dòng <code>value_a</code>/<code>value_b</code> rỗng.</li>
+<li>Tỷ lệ = <code>|flagged ∩ true_missing| / |true_missing|</code>.</li>
+</ul>
+<p>Kết quả: <strong>223/223 = 100%</strong> địa phương thiếu số liệu thật được gắn cờ trước khi so sánh.
+Điều này có nghĩa không địa phương nào bị so sánh "âm thầm" với dữ liệu thiếu.</p>
+<h2 id="5-giai-thich-nguon-quy-tac-hang-goc">5. Giải thích — nguồn, quy tắc, hàng gốc</h2>
+<p>Hai lớp:</p>
+<ol>
+<li><strong>Máy kiểm tra</strong>: <code>explainability_metric</code> đếm cảnh báo mức dòng có <code>source_file</code> + <code>source_row</code>
+   trỏ tới hàng gốc; cảnh báo mức bảng/cột đếm riêng. Kết quả <strong>178/178</strong> cảnh báo mức dòng
+   truy được, 1 cảnh báo mức bảng.</li>
+<li><strong>Người đọc</strong>: <code>rules.explain_alert_rule</code> sinh "Vì sao" + "Hướng xử lý" từ <code>evidence</code> và
+   ngưỡng, hiển thị sẵn ở màn 3. AI chỉ viết lại thành đoạn văn dài hơn, không phải nguồn lý do.</li>
+</ol>
+<p>Mỗi cảnh báo có <code>rule_id</code>, <code>rule_version</code>, <code>severity</code>, vị trí địa phương/năm, và <code>raw_rows</code>
+để mở hai hàng gốc cạnh nhau.</p>
+<h2 id="6-rieng-tu">6. Riêng tư</h2>
+<p><code>privacy_suite()</code> kiểm 3 ca:</p>
+<table>
+<thead>
+<tr>
+<th>Ca</th>
+<th>Cách kiểm</th>
+<th>Kết quả</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File có cột email</td>
+<td><code>privacy.assert_safe</code> phải ném <code>PrivacyError</code></td>
+<td>ĐẠT – chặn 1 cột</td>
+</tr>
+<tr>
+<td>Nạp file có email</td>
+<td><code>scan_upload</code> phải từ chối trước khi parse</td>
+<td>ĐẠT</td>
+</tr>
+<tr>
+<td>File xuất chỉ chứa cột cho phép</td>
+<td><code>safe_export</code> loại cột email và email khỏi nội dung</td>
+<td>ĐẠT</td>
+</tr>
+</tbody>
+</table>
+<p>Thêm ở tầng thiết kế:</p>
+<ul>
+<li>Dữ liệu gửi AI: tối đa tên cột + 3 dòng mẫu (gợi ý ánh xạ) hoặc <code>evidence</code> cảnh báo
+  (giải thích); không gửi toàn bảng.</li>
+<li>AI không có quyền tạo/xóa cảnh báo, sửa dữ liệu hay duyệt.</li>
+<li>Cache AI lưu theo hash đầu vào, không lưu thêm dữ liệu thô ngoài payload đã gửi.</li>
+</ul>
+<h2 id="7-trach-nhiem-minh-bach">7. Trách nhiệm, minh bạch</h2>
+<table>
+<thead>
+<tr>
+<th>Bằng chứng</th>
+<th>Nội dung</th>
+<th>Nơi lưu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phiên bản nguồn</td>
+<td>URL, tham số, <code>fetched_at</code>, SHA-256, số hàng, số địa phương, danh sách năm, mã bị loại</td>
+<td><code>data/raw/manifest.json</code></td>
+</tr>
+<tr>
+<td>Phiên bản quy tắc</td>
+<td><code>version: 1.0.0</code>, ngưỡng, mức độ, nhãn</td>
+<td><code>config/rules.yaml</code>, gắn vào từng cảnh báo</td>
+</tr>
+<tr>
+<td>Người duyệt</td>
+<td>Tên, quyết định, lý do, thời điểm UTC</td>
+<td><code>session_state.reviews</code> + <code>review_queue.csv</code> + audit</td>
+</tr>
+<tr>
+<td>Nhật ký</td>
+<td><code>load_sample</code>, <code>load_upload</code>, <code>detect</code>, <code>review</code>, <code>ai_explain</code>, <code>evaluation</code></td>
+<td><code>data/audit.sqlite3</code>, chỉ ghi thêm, trigger chặn <code>UPDATE</code>/<code>DELETE</code></td>
+</tr>
+<tr>
+<td>AI</td>
+<td>Nguồn (<code>ai</code>/<code>fallback</code>/<code>cache</code>), model, thời điểm, phiên bản prompt</td>
+<td>cache + caption trên giao diện</td>
+</tr>
+</tbody>
+</table>
+<p><code>audit_suite()</code> tạo DB tạm, ghi sự kiện rồi thử <code>UPDATE</code>; kết quả hiện tại: 2 sự kiện,
+sửa bị chặn (<code>IntegrityError</code>), <code>ok = true</code>.</p>
+<h2 id="8-cach-tai-lap-va-oc-bao-cao">8. Cách tái lập và đọc báo cáo</h2>
+<pre><code class="language-powershell"># 1) Kiểm snapshot nguồn
+python scripts/fetch_data.py --check
+
+# 2) Sinh lại toàn bộ chỉ số + báo cáo
+python scripts/run_eval.py
+
+# 3) Kiểm test
+python -m pytest -q
+</code></pre>
+<p>Thứ tự đọc <code>reports/rai_report.md</code>:</p>
+<ol>
+<li>Mục 1: dữ liệu, phương pháp, cảnh báo có sẵn.</li>
+<li>Mục 2: precision/recall theo nhóm + chi tiết kiểu lỗi.</li>
+<li>Mục 3: công bằng top/bottom kèm khoảng tin cậy.</li>
+<li>Mục 4–6: chống chịu, riêng tư, an toàn.</li>
+<li>Mục 7–8: giải thích, audit.</li>
+<li>Mục 9: hạn chế.</li>
+</ol>
+<p>Muốn kiểm tay: mở <code>reports/preexisting_alerts_sample.csv</code>, gắn nhãn 41 cảnh báo có sẵn để xác nhận
+chúng là lỗi thật của nguồn, không phải do bộ phát hiện.</p>
+<h2 id="9-han-che-phai-noi-khi-bao-ve">9. Hạn chế phải nói khi bảo vệ</h2>
+<ul>
+<li>Hai nguồn Internet/băng rộng đều do ITU cung cấp → không độc lập; khớp nhau không chứng minh đúng.</li>
+<li>Bộ tiêm lỗi chỉ dựa trên cặp 1 và các kiểu lỗi tổng hợp; chưa bao phủ lỗi ngữ nghĩa chỉ tiêu.</li>
+<li>Precision period thấp do cách chấm một nhóm cho mỗi cảnh báo (dây chuyền <code>KEY_UNMAPPED</code> → <code>PERIOD</code>).</li>
+<li>Còn 1 FN ở nhóm unit và 0 FN ở period; không nhóm nào đạt 100% trên mọi kiểu lỗi, nên không có
+  dấu hiệu rò rỉ đáp án hay test quá dễ.</li>
+<li>Công bằng chia theo độ đầy đủ dữ liệu, chưa có thu nhập/vùng.</li>
+<li>Cảnh báo có sẵn 41 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.</li>
+<li>Chưa có dữ liệu cấp tỉnh/thành; mới thiết kế để thay bảng mã.</li>
+<li>Chưa đánh giá tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.</li>
+</ul>
+</article>
+<div class="pager"><a href="03-user-flow.html">← User flow</a><a href="InitPrompt.html">Đề bài gốc →</a></div>
+<footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.
+Sơ đồ cần Internet để tải thư viện Mermaid.</footer>
+</main>
+</div>
+
+</body>
+</html>

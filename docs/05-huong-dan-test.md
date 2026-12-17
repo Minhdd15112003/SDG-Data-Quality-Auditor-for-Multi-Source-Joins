@@ -12,7 +12,7 @@ không cần đọc code. Số liệu "kết quả mong đợi" lấy từ snaps
 | Định dạng file | CSV, UTF-8 (có BOM cũng được), hoặc CP1252 |
 | Dung lượng | tối đa **20 MB** mỗi file |
 | Số file | đúng 2 file: nguồn A và nguồn B |
-| Mạng | cần khi mở lần đầu; cặp mẫu và AI không bắt buộc mạng (AI chỉ khi có key) |
+| Mạng | cần khi mở lần đầu; cặp mẫu không cần mạng; AI cần mạng khi có key (không có key vẫn chạy fallback) |
 | Dữ liệu | **chỉ dùng dữ liệu công khai hoặc tự tạo**, không dùng dữ liệu cá nhân thật |
 
 Hai cách nạp:
@@ -26,7 +26,7 @@ Mỗi file là một bảng quan sát: mỗi dòng = một địa phương × m�
 
 ### 2.1 Cột
 
-| Vai trò | Bắt buộc | Tên cột được tự nhận (không phân biệt hoa thường, `_`/khoảng trắng) |
+| Vai trò | Cột cốt lõi | Tên cột được tự nhận (không phân biệt hoa thường, `_`/khoảng trắng) |
 | --- | --- | --- |
 | `entity_code` | **có** | `entity_code`, `code`, `iso3`, `country_code`, `ma`, `geoareacode`, `countryiso3code` |
 | `year` | **có** | `year`, `nam`, `time`, `date`, `period`, `timeperiodstart` |
@@ -36,11 +36,16 @@ Mỗi file là một bảng quan sát: mỗi dòng = một địa phương × m�
 | `dimensions` | không | `dimensions`, `dimension`, `phan_to` |
 | `unit` | không | `unit`, `don_vi`, `units` |
 
-Thiếu một trong ba cột bắt buộc → màn 2 báo lỗi và **không chạy** kiểm tra.
-Cột lạ vẫn được giữ trong file gốc, chỉ không dùng để ghép.
-
-Nếu cột giá trị bị đổi tên (ví dụ `gia_tri`), hệ thống tự gợi ý đúng vai trò `value`.
-Nếu tên cột hoàn toàn xa lạ (`so_01`), tester phải chọn tay ở màn 2.
+- **Không bắt buộc cột nào.** CSV chỉ cần có hàng tiêu đề; header lạ vẫn nạp. Vai trò cột cốt lõi
+  (`entity_code`, `year`, `value`) không hiện trên giao diện; nếu thiếu, ứng dụng **vẫn chạy** và sinh
+  cảnh báo mức bảng/cột `SCHEMA_COLUMN` (`iso3=None, year=None`), không chặn upload.
+- Cột lạ vẫn được giữ trong file gốc, chỉ không dùng để ghép.
+- Ngay sau khi nạp, ứng dụng tự gợi ý ánh xạ (file tải lên: AI xem header + tối đa 5 dòng mẫu; lỗi
+  AI thì giữ mặc định/rỗng). Người dùng vẫn kiểm tra/sửa tay ở màn 2.
+- Nếu cột giá trị bị đổi tên (ví dụ `gia_tri`), hệ thống tự gợi ý đúng vai trò `value`.
+  Nếu tên cột hoàn toàn xa lạ (`so_01`), tester chọn tay ở màn 2 (hoặc bấm gợi ý AI lại).
+- Khi bấm chạy, dữ liệu đã ánh xạ được gửi tới AI để phát hiện lỗi; **không có checkbox đồng ý
+  gửi AI riêng**, nhưng bắt buộc tích xác nhận ánh xạ.
 
 ### 2.2 Giá trị
 
@@ -104,11 +109,13 @@ khoảng so sánh mặc định 2015–2025.
 | Mất số 0 đầu M49 | `4,Afghanistan,2020,10,PERCENT,X` | `AFG,Afghanistan,2020,10,PERCENT,X` | Ghép được, `KEY_FORMAT` (INFO) "mất số 0 đầu" |
 | Trùng khóa | hai dòng giống nhau `AFG,Afghanistan,2020,10,PERCENT,X` | một dòng | `KEY_DUPLICATE` (BLOCK); bảng ghép vẫn 1 dòng, không nhân đôi |
 | Đổi tên cột `value` | header `gia_tri` thay `value` | bình thường | Không cần chọn tay: gợi ý ánh xạ nhận `gia_tri`; không sinh cảnh báo nếu đã xác nhận |
-| Thiếu cột bắt buộc | bỏ hẳn cột `year` | bình thường | Màn 2 báo "thiếu ánh xạ bắt buộc" và chặn; **không** sinh cảnh báo trong bảng kết quả |
+| Thiếu cột cốt lõi | bỏ hẳn cột `year` | bình thường | Vẫn chạy; màn 2 cảnh báo thiếu vai trò, màn 3 sinh `SCHEMA_COLUMN` (BLOCK) mức bảng/cột `iso3=None, year=None` |
+| Header hoàn toàn lạ | `cot_a,cot_b` | bình thường | Vẫn nạp; thiếu 3 vai trò cốt lõi → 6 cảnh báo `SCHEMA_COLUMN` (3 vai trò × 2 nguồn), không crash |
 
-Lưu ý riêng `SCHEMA_COLUMN`: quy tắc có trong bộ phát hiện và trong bộ đánh giá, nhưng
-giao diện hiện **chặn sớm** khi thiếu cột nên tester sẽ thấy thông báo lỗi ở màn 2, không
-thấy dòng cảnh báo. Đây là hành vi đúng theo thiết kế, không phải lỗi.
+Lưu ý: với AI đang bật, AI có thể tự thêm/đổi loại cảnh báo và mức độ so với bảng trên (ví dụ
+chọn `REVIEW` thay vì `BLOCK`) vì AI là bộ quyết định phát hiện. Khi AI lỗi/không có key, toàn bộ
+lần chạy dùng bộ quy tắc dự phòng và cho kết quả như bảng trên. Màn 3 luôn ghi rõ nguồn phát hiện
+(`AI` hay `quy tắc dự phòng` + lý do fallback).
 
 Nếu muốn mọi cảnh báo im lặng (dữ liệu sạch), dùng hai bảng giống nhau hoàn toàn trong
 cùng khoảng năm, cùng đơn vị, cùng giá trị.
@@ -119,7 +126,7 @@ cùng khoảng năm, cùng đơn vị, cùng giá trị.
 
 | Nhóm | Quy tắc | Mức | Điều kiện kích hoạt |
 | --- | --- | --- | --- |
-| Cột | `SCHEMA_COLUMN` | BLOCK | thiếu cột bắt buộc / chưa xác nhận ánh xạ (giao diện chặn trước) |
+| Cột | `SCHEMA_COLUMN` | BLOCK | thiếu cột cốt lõi, cột đổi tên chưa xác nhận, hoặc AI báo thiếu cột (mức bảng/cột) |
 | Khóa | `KEY_UNMAPPED` | BLOCK | mã không đổi được sang ISO3 |
 | Khóa | `KEY_NAME_MISMATCH` | REVIEW | mã và tên trỏ về hai quốc gia khác nhau |
 | Khóa | `KEY_FORMAT` | INFO | mã chuẩn hóa được nhưng sai dạng (hoa thường, khoảng trắng, mất số 0) |
@@ -130,10 +137,11 @@ cùng khoảng năm, cùng đơn vị, cùng giá trị.
 | Đơn vị | `UNIT_SCALE_SUSPECT` | BLOCK | tỷ số A/B gần 100, 0.01, 1000, 0.001, 1 000 000 (±5%) hoặc % ngoài 0–100 |
 | Giá trị | `VALUE_DIFF` | REVIEW | % lệch > 1 điểm %; đơn vị khác lệch tương đối > 5% |
 
-Ngưỡng nằm trong `config/rules.yaml` (version 1.0.0):
+Ngưỡng nằm trong `config/rules.yaml` (version 1.1.0):
 `value_diff_pct_points: 1.0`, `value_diff_relative: 0.05`,
 `scale_factors: [100, 0.01, 1000, 0.001, 1000000]`, `scale_rel_tolerance: 0.05`,
-`percent_min/max: 0/100`.
+`percent_min/max: 0/100`. Cùng danh mục 10 mã này được gửi cho AI làm `rule_id` hợp lệ; AI tự chọn
+mức độ `BLOCK/REVIEW/INFO`, còn mức trong config là mức mặc định của bộ quy tắc dự phòng.
 
 ### 4.2 Trong bộ đánh giá: 12 kiểu lỗi + 3 ca bẫy
 
@@ -158,16 +166,17 @@ Ngoài ra có 6 nhóm dùng để chấm điểm: `period`, `unit`, `key`, `dupl
 ### 4.3 Ngoài cảnh báo dữ liệu
 
 - 5 nhóm dữ liệu cá nhân bị chặn: email, số điện thoại, số định danh, ngày sinh, tên người.
-- 4 lỗi nạp file: rỗng, sai encoding, quá 20 MB, thiếu cột bắt buộc.
+- 4 lỗi nạp file: rỗng, sai encoding, quá 20 MB, thiếu file.
 - 7 ca chống chịu trong báo cáo Responsible AI (đổi tên cột, trùng khóa, đổi đơn vị,
   file rỗng, sai encoding, quá lớn, công thức CSV độc hại).
 
-**Tóm lại:** giao diện hiện 9 loại cảnh báo khả dụng (10 quy tắc, `SCHEMA_COLUMN` bị chặn
-sớm), bộ đánh giá kiểm 12 kiểu lỗi + 3 bẫy thuộc 6 nhóm, cộng 5 nhóm PII và 4 lỗi nạp file.
+**Tóm lại:** giao diện hiển thị đủ 10 loại cảnh báo (kể cả `SCHEMA_COLUMN` mức bảng/cột, không còn
+chặn sớm vì thiếu cột), bộ đánh giá kiểm 12 kiểu lỗi + 3 bẫy thuộc 6 nhóm, cộng 5 nhóm PII và các
+lỗi nạp file.
 
 ## 5. Kết quả mong đợi trên bản deploy
 
-Nạp cặp mẫu, giữ nguyên khoảng năm 2015–2025:
+Nạp cặp mẫu (kiểm tra trên toàn bộ năm có trong file, không lọc khoảng năm):
 
 | Chỉ số | pair1 (`17.8.1`, cùng đơn vị) | pair2 (`17.6.1`, khác đơn vị) |
 | --- | --- | --- |
@@ -183,28 +192,31 @@ Nạp cặp mẫu, giữ nguyên khoảng năm 2015–2025:
 | Dòng mất nếu inner join | 504 | 506 |
 | So sánh giá trị bị chặn | Không | Có (`17.6.1`) |
 
-Số "khóa ghép được" chỉ tính các năm trong khoảng so sánh; vì vậy nhỏ hơn số hàng ở màn 1.
-Nếu tester đổi khoảng năm, các con số này thay đổi — đó là dự kiến, không phải lỗi.
+Số trên là kết quả bộ quy tắc dự phòng (cũng là lần chạy đánh giá hiện tại trong
+`reports/metrics.json`). Nếu AI đang hoạt động và xử lý được lô, AI có thể phát hiện khác về số
+lượng/loại/mức độ; màn 3 sẽ ghi rõ nguồn phát hiện. Số "khóa ghép được" chỉ tính các dòng có khóa
+hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1.
 
 ## 6. Checklist kiểm thử trên web
 
 | # | Bước | Kết quả đạt |
 | --- | --- | --- |
 | 1 | Mở web, chọn màn 1 → `pair2` → `Nạp cặp mẫu` | 4.424 / 2.387 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT |
-| 2 | Màn 2: xem đơn vị | A = `PER_100_POP`, B = `COUNT`; chưa tích xác nhận thì nút chạy bị khóa |
-| 3 | Bỏ trống một ánh xạ bắt buộc | Báo lỗi, không chạy |
-| 4 | Tích xác nhận → `Chạy kiểm tra chất lượng` | 64 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1" |
+| 2 | Màn 2: xem ánh xạ được tự điền sẵn và đơn vị | A = `PER_100_POP`, B = `COUNT`; không có checkbox đồng ý gửi AI, chỉ có checkbox xác nhận ánh xạ; chưa tích thì nút chạy bị khóa |
+| 3 | Bỏ trống vai trò `year` ở một nguồn rồi tích xác nhận và chạy | Vẫn chạy; màn 3 có `SCHEMA_COLUMN` mức bảng/cột (`iso3=None, year=None`) |
+| 4 | Tích xác nhận → `Chạy kiểm tra chất lượng` | Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); fallback cho 64 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1" |
 | 5 | Màn 3: lọc "Đơn vị khai báo khác nhau" | 1 cảnh báo, lý do nêu rõ A/B, hướng xử lý |
-| 6 | Mở một cảnh báo "Thiếu năm ở một nguồn" | Có "Vì sao cảnh báo này?", hai hàng gốc cạnh nhau, `source_file` + `source_row` |
-| 7 | Bấm nút AI khi chưa cấu hình key | Vẫn có giải thích quy tắc; nút báo dùng phương án dự phòng, không mất dữ liệu |
+| 6 | Mở một cảnh báo "Thiếu năm ở một nguồn" | Có "Vì sao cảnh báo này?", nguồn quyết định, hai hàng gốc cạnh nhau, `source_file` + `source_row` |
+| 7 | Bấm nút AI khi chưa cấu hình key | Vẫn có giải thích; báo dùng phương pháp dự phòng, không mất dữ liệu |
 | 8 | Màn 4: bỏ trống tên người duyệt | Báo lỗi bắt buộc |
 | 9 | Chọn "Bỏ qua" mà không nhập lý do | Báo lỗi bắt buộc lý do |
 | 10 | Nhập tên, chọn "Xác nhận lỗi", ghi | Bảng đã duyệt có dòng mới, thời điểm UTC |
 | 11 | Tải `review_queue.csv` và `merged_quality.csv` | Chỉ có cột cho phép; ô bắt đầu bằng `= + - @` bị thêm dấu `'` |
-| 12 | Màn 5 | Hiện precision/recall, công bằng, chống chịu, an toàn, giải thích, audit |
+| 12 | Màn 5 | Hiện bảng nguồn phát hiện từng seed, precision/recall, công bằng, chống chịu, an toàn, giải thích, audit |
 | 13 | Màn 6 → nút "Mở tài liệu toàn màn hình" | Mở tab mới, không còn khung Streamlit |
 | 14 | Tải file có cột email | Bị từ chối, không có dữ liệu nào được gửi đi |
-| 15 | Tải file `A.csv`/`B.csv` theo mục 3 | Đúng loại cảnh báo như bảng |
+| 15 | Tải file `A.csv`/`B.csv` theo mục 3 | Gợi ý ánh xạ được tự điền; xác nhận và chạy ra loại cảnh báo như bảng (hoặc theo AI nếu AI đang bật, có ghi nguồn) |
+| 16 | Tải hai file header hoàn toàn lạ (`cot_a,cot_b`) | Nạp được; màn 2 cảnh báo thiếu vai trò; chạy ra `SCHEMA_COLUMN` thay vì crash/chặn |
 
 ## 7. Điều tester cần biết trước khi kết luận lỗi
 
@@ -212,8 +224,13 @@ Nếu tester đổi khoảng năm, các con số này thay đổi — đó là d
   phiên trình duyệt, tải lại trang là mất phần chưa xuất CSV.
 - **Nhật ký audit** ghi vào `data/audit.sqlite3`. Trên nền tảng hosting có ổ đĩa tạm, file
   này có thể mất khi redeploy; ứng dụng bỏ qua lỗi ghi để không chặn giao diện.
-- **AI là tùy chọn.** Không có key vẫn dùng đủ 5 màn hình. AI chỉ gợi ý ánh xạ và viết lại
-  giải thích; AI không tạo/xóa cảnh báo, không sửa dữ liệu, không duyệt.
+- **AI là bộ phận phát hiện, có dự phòng toàn lần chạy.** Có key: AI tự ánh xạ khi nạp file tải
+  lên (header + 5 dòng mẫu) và tự chọn `rule_id`/mức độ từ dữ liệu đã ánh xạ. Không có key hoặc
+  API lỗi/timeout/429/JSON hỏng/cảnh báo không hợp lệ: ánh xạ dùng từ đồng nghĩa, phát hiện dùng
+  toàn bộ bộ quy tắc. Không trộn cảnh báo AI và quy tắc trong một lần chạy; nguồn luôn hiển thị.
+  AI không sửa dữ liệu, không duyệt thay người; file có PII bị chặn trước khi gửi AI.
+  Không có checkbox đồng ý gửi AI — bấm chạy sau khi xác nhận ánh xạ nghĩa là dữ liệu đã ánh xạ
+  được gửi tới AI (giao diện ghi rõ).
 - **Không tự sửa dữ liệu.** Dòng lỗi vẫn nằm nguyên trong bảng ghép và trong bằng chứng.
 - **Cảnh báo có sẵn là đặc điểm nguồn.** `KEY_UNMAPPED` của WB (11 mã vùng/tổng hợp) và
   `PERIOD_GAP_BOTH` (chuỗi năm không liên tục) xuất hiện cả trên dữ liệu sạch.
@@ -228,10 +245,11 @@ Nếu tester đổi khoảng năm, các con số này thay đổi — đó là d
 
 ```powershell
 python scripts/fetch_data.py --check   # 4 snapshot khớp manifest
-python -m pytest -q                    # 28 test quy tắc, tiêm lỗi, AI, fetch
+python -m pytest -q                    # 50 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
 python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 ```
 
-Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 28 passed, báo cáo có 6 nhóm lỗi,
-an toàn 223/223, giải thích 178/178.
+Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 50 passed, báo cáo có 6 nhóm lỗi, an toàn 223/223,
+giải thích 178/178, bảng nguồn phát hiện từng lần chạy (lần chạy thật hiện tại `rule_fallback` vì
+dịch vụ AI 504 với lô baseline; lý do ghi trong báo cáo).

@@ -1,8 +1,13 @@
 # Kiểm tra chất lượng dữ liệu SDG khi ghép nhiều nguồn (SDG 17)
 
-Nguyên mẫu phát hiện lỗi khi ghép hai bảng chỉ số công khai của SDG 17. Phát hiện hoàn toàn bằng
-quy tắc trong code; AI chỉ gợi ý ánh xạ cột và giải thích cảnh báo, không tạo/xóa cảnh báo,
-không sửa dữ liệu và không duyệt thay người.
+Nguyên mẫu phát hiện lỗi khi ghép hai bảng chỉ số công khai của SDG 17. **AI là bộ quyết định
+phát hiện**: nhận dữ liệu đã ánh xạ (giữ nguyên giá trị gốc), tự chọn `rule_id` trong danh mục
+`config/rules.yaml` và mức độ `BLOCK/REVIEW/INFO`. Hệ thống kiểm tra lại schema, mã quy tắc, mức
+độ và tham chiếu hàng gốc rồi dựng các trường kỹ thuật (`alert_id`, `source_file`, `source_row`,
+`raw_rows`, `rule_version`, `evidence`). Nếu thiếu key, API lỗi/timeout/429/JSON hỏng hoặc AI trả
+về cảnh báo không hợp lệ thì **cả lần chạy** chuyển sang bộ quy tắc dự phòng, không trộn hai nguồn.
+AI cũng tự ánh xạ cột ở lần nạp đầu; người dùng vẫn kiểm tra/sửa ánh xạ và xác nhận trước khi chạy.
+AI không sửa dữ liệu và không duyệt thay người.
 
 ## Nguồn dữ liệu
 
@@ -40,16 +45,22 @@ pip install -r requirements.txt
 
 Sao chép `.env.example` thành `.env` và điền khóa AI. Không commit `.env`.
 
-Các biến được nhận (dùng được cả hai cách đặt tên):
+Các biến môi trường:
 
-| Biến chuẩn | Biến tương thích | Ý nghĩa |
-| --- | --- | --- |
-| `SUBQ_API_KEY` | `AI_KEY` | Khóa API, để trống thì dùng phương án dự phòng |
-| `SUBQ_BASE_URL` | `AI_API` | Mặc định `https://api.subq.ai/v1` |
-| `SUBQ_MODEL` | `MODEL_ID` | Mặc định `subq-savant-1.4` |
+| Biến | Ý nghĩa |
+| --- | --- |
+| `AI_KEY` | Khóa API AI, để trống thì dùng phương án dự phòng |
+| `AI_API` | Địa chỉ API tương thích OpenAI (ví dụ `https://api.example.com/v1`) |
+| `MODEL_ID` | Tên model AI |
 
 Thiếu key hoặc API lỗi (timeout, 429, JSON hỏng) thì ứng dụng vẫn chạy: ánh xạ dùng danh sách
-từ đồng nghĩa, giải thích dùng mẫu tiếng Việt. Kết quả phát hiện không phụ thuộc AI.
+từ đồng nghĩa, phát hiện dùng toàn bộ bộ quy tắc dự phòng, giải thích dùng mẫu tiếng Việt; nguồn
+quyết định (`ai` hay `rule_fallback`) luôn được ghi rõ trên giao diện, trong cảnh báo và báo cáo.
+Không có API key nào được viết trong code hay commit lên repo.
+
+CSV không bắt buộc cột cố định: header lạ vẫn nạp được; nếu thiếu vai trò cột thì hệ thống vẫn
+chạy và sinh cảnh báo mức bảng/cột `SCHEMA_COLUMN` (`iso3=None, year=None`). Giả định CSV luôn có
+hàng tiêu đề.
 
 ## Chạy
 
@@ -93,12 +104,16 @@ Bản web tĩnh của các tài liệu: mở `static/index.html`, hoặc sinh l�
 ## Giao diện 6 màn hình
 
 1. **Nạp dữ liệu** — chọn cặp mẫu hoặc tải hai CSV; hiện số hàng, SHA-256, kết quả quét riêng tư.
-   File có email/số điện thoại/tên người bị từ chối trước khi xử lý.
-2. **Ánh xạ cột và đơn vị** — gợi ý tự động bằng từ đồng nghĩa hoặc SubQ; người dùng sửa và xác nhận.
-3. **Kết quả** — thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; bảng cảnh báo có cột
-   `ly_do`, mở cảnh báo thấy ngay lý do đầy đủ + hướng xử lý do quy tắc sinh từ bằng chứng (không cần AI);
-   xem hàng gốc hai nguồn, ngưỡng, bằng chứng; nút AI chỉ để viết lại thành đoạn văn dài hơn;
-   bảng xếp hạng loại `BLOCK`/`MISSING` kèm lý do.
+   File có email/số điện thoại/tên người bị từ chối trước khi xử lý. Ngay sau khi nạp, hệ thống tự
+   gợi ý ánh xạ cột (file tải lên gọi AI với header + tối đa 5 dòng mẫu; lỗi AI giữ mặc định để sửa tay).
+2. **Ánh xạ cột và đơn vị** — hiện gợi ý ban đầu, cho phép sửa 7 vai trò, kiểu mã, đơn vị
+   và bấm gợi ý AI lại. Kiểm tra trên toàn bộ năm có trong file. Không có checkbox đồng ý gửi AI: ứng dụng ghi rõ dữ liệu đã ánh xạ sẽ được
+   gửi tới AI khi chạy; người dùng vẫn phải tích xác nhận ánh xạ trước khi bấm chạy.
+3. **Kết quả** — hiện rõ nguồn phát hiện (AI kèm model/prompt/số lô, hoặc quy tắc dự phòng kèm lý do);
+   thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; bảng cảnh báo có cột `nguon` và `ly_do`;
+   mở cảnh báo thấy lý do của AI (hoặc quy tắc dự phòng) + hướng xử lý, hàng gốc hai nguồn, ngưỡng,
+   bằng chứng; nút AI chỉ để viết lại thành đoạn văn dài hơn; bảng xếp hạng loại `BLOCK`/`MISSING`
+   (mức độ do AI chọn cũng chi phối `quality_flag` và việc chặn so sánh).
 4. **Duyệt** — bắt buộc tên người duyệt; Xác nhận lỗi / Bỏ qua (bắt buộc lý do) / Cần kiểm tra thêm;
    xuất danh sách duyệt và bảng ghép có `quality_flag`.
 5. **Đánh giá** — chạy bộ tiêm lỗi seed 101–105, hiện precision/recall, công bằng, chống chịu,
@@ -118,7 +133,7 @@ giữ trong cảnh báo, nhật ký và báo cáo để truy vết.
 
 | Mã | Nội dung | Mức mặc định |
 | --- | --- | --- |
-| `SCHEMA_COLUMN` | Thiếu cột bắt buộc hoặc cột đổi tên chưa xác nhận ánh xạ | BLOCK |
+| `SCHEMA_COLUMN` | Thiếu cột cốt lõi, cột đổi tên chưa xác nhận ánh xạ hoặc cột/AI báo thiếu | BLOCK |
 | `KEY_UNMAPPED` | Mã địa phương không ánh xạ được sang ISO3 | BLOCK |
 | `KEY_NAME_MISMATCH` | Mã và tên địa phương chỉ hai nước khác nhau | REVIEW |
 | `KEY_FORMAT` | Mã sai định dạng nhưng chuẩn hóa được (khoảng trắng, hoa thường, mất số 0 đầu) | INFO |
@@ -130,13 +145,20 @@ giữ trong cảnh báo, nhật ký và báo cáo để truy vết.
 | `VALUE_DIFF` | Chênh lệch vượt ngưỡng và không theo mẫu đổi đơn vị | REVIEW |
 
 Mỗi cảnh báo có `alert_id, rule_id, severity, iso3, year, source_file, source_row, raw_rows,
-evidence, rule_version`. Cảnh báo mức bảng/cột có `iso3=None, year=None`. Khi trùng khóa, dòng
-đầu được giữ để ghép (không nhân dòng), toàn bộ hàng gốc nằm trong `raw_rows`/`evidence`.
+evidence, rule_version, decision_source`. Cảnh báo mức bảng/cột có `iso3=None, year=None`.
+Khi trùng khóa, dòng đầu được giữ để ghép (không nhân dòng), toàn bộ hàng gốc nằm trong
+`raw_rows`/`evidence`. Với cảnh báo AI, `evidence` chứa `ai_reason`, model, phiên bản prompt và
+các hàng gốc; mức độ do AI chọn điều khiển `quality_flag`, việc chặn so sánh và loại khỏi xếp hạng.
 
 ## Kết quả đánh giá thật
 
 Sinh bởi `python scripts/run_eval.py`, xem đầy đủ tại `reports/rai_report.md` và `reports/metrics.json`.
-Seed hiệu chỉnh 1–3; seed đánh giá 101–105.
+Seed hiệu chỉnh 1–3; seed đánh giá 101–105. **Nguồn phát hiện của lần chạy hiện tại: `rule_fallback`
+cho baseline và toàn bộ seed** (model `qwen4-35b-a3b-free`, prompt `2.0`; dịch vụ AI trả 504 khi
+xử lý lô baseline ~45 KB nên hệ thống fallback đồng bộ, không trộn cảnh báo AI). Bảng nguồn theo
+từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô, chạy lại sẽ ghi quyết định AI vào
+`reports/ai_decisions/` và báo cáo tự cập nhật nguồn `ai`; các test mock kiểm chứng nhánh AI
+(`rule_id`/mức độ/`quality_flag`, fallback, tái lập từ quyết định đã lưu).
 
 | Nhóm | TP | FP | FN | Precision | Recall |
 | --- | --- | --- | --- | --- | --- |
@@ -163,11 +185,18 @@ Seed hiệu chỉnh 1–3; seed đánh giá 101–105.
 
 - File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người trước khi phân tích;
   phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.
-- Chỉ tên cột, tối đa 3 dòng mẫu và bằng chứng cảnh báo được gửi cho AI. Kết quả AI được kiểm tra:
-  cột gợi ý phải tồn tại trong file.
+- Khi ánh xạ: chỉ gửi tên cột và tối đa 5 dòng mẫu tới AI; cột gợi ý phải tồn tại trong file.
+  Khi phát hiện: dữ liệu đã ánh xạ (giữ nguyên giá trị gốc, theo lô địa phương) được gửi tới AI;
+  không có bước xác nhận gửi AI riêng, nhưng người dùng phải xác nhận ánh xạ trước khi chạy.
+  Khi giải thích: chỉ gửi cảnh báo và bằng chứng.
+- AI không sửa/xóa dữ liệu và không duyệt thay người; AI chỉ trả `rule_id`, mức độ, `side`,
+  `rows`, `reason` — `iso3`, `year`, `source_file` do hệ thống tự dựng từ hàng tham chiếu nên AI
+  không thể bịa; sai một cảnh báo là cả lần chạy dùng quy tắc dự phòng.
 - CSV xuất chỉ chứa cột cho phép và vô hiệu hóa công thức độc hại (`=`, `+`, `-`, `@`).
 - Nhật ký SQLite `data/audit.sqlite3` chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
 - Cache AI lưu theo hash đầu vào kèm model, thời điểm và phiên bản prompt (`src/ai.py`).
+- Quyết định AI khi đánh giá được lưu theo seed tại `reports/ai_decisions/` để chạy lại cho cùng
+  cảnh báo và chỉ số; báo cáo ghi rõ nguồn phát hiện của từng lần chạy, không bịa chỉ số.
 
 ## Cấu trúc
 
@@ -181,7 +210,8 @@ src/
   merge.py             # outer join, chống nhân dòng
   privacy.py           # quét PII, xuất CSV an toàn
   audit.py             # nhật ký SQLite append-only
-  ai.py                # SubQ + dự phòng + cache
+  ai.py                # AI client + dự phòng + cache
+  ai_detect.py         # AI phát hiện trên dữ liệu thô, kiểm tra, lưu quyết định, fallback
   inject.py            # tiêm lỗi + ground truth
   evaluate.py          # chấm điểm, công bằng, báo cáo
 config/
@@ -192,8 +222,8 @@ scripts/
   run_eval.py          # sinh báo cáo Responsible AI
 data/raw/              # snapshot CSV + manifest
 data/eval/             # bản sao tiêm lỗi theo seed
-reports/               # rai_report.md, metrics.json, mẫu cảnh báo có sẵn
-tests/                 # quy tắc, tiêm lỗi, AI, riêng tư, fetch
+reports/               # rai_report.md, metrics.json, mẫu cảnh báo, ai_decisions/
+tests/                 # quy tắc, tiêm lỗi, AI/fallback, app, fetch
 docs/                  # chức năng + demo, kiến trúc, user flow, Responsible AI
 ```
 
@@ -202,6 +232,8 @@ docs/                  # chức năng + demo, kiến trúc, user flow, Responsib
 - UN trả về 2000–2025, World Bank chỉ tải 2015–2025; khoảng so sánh do người dùng chọn.
 - Hai nguồn Internet/băng rộng cùng do ITU cung cấp nên không độc lập.
 - Bộ tiêm lỗi chỉ dựa trên cặp 1 và các kiểu lỗi tổng hợp; chưa bao phủ lỗi ngữ nghĩa của chỉ tiêu.
+- AI có thể bỏ sót/báo nhầm; lỗi API hoặc cảnh báo không hợp lệ khiến cả lần chạy dùng quy tắc dự
+  phòng. Nếu model/key hiện tại không xử lý kịp lô lớn, báo cáo ghi rõ `rule_fallback` và lý do.
 - Nhóm công bằng chia theo độ đầy đủ dữ liệu, không theo thu nhập hay vùng địa lý.
 - Một số cảnh báo có sẵn (ví dụ mã WB không phải ISO3) vẫn tồn tại trong dữ liệu nguồn.
 - Chưa có dữ liệu cấp tỉnh/thành; bảng mã địa phương tách riêng để thay thế sau.

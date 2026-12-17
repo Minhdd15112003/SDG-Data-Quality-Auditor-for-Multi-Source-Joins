@@ -138,10 +138,18 @@ def test_alerts_have_required_fields() -> None:
 def test_detector_does_not_import_injection_or_ground_truth() -> None:
     from pathlib import Path
 
-    for name in ("rules.py", "merge.py", "normalize.py", "keys.py"):
+    for name in ("rules.py", "merge.py", "normalize.py", "keys.py", "ai_detect.py", "ai.py"):
         text = (Path("src") / name).read_text(encoding="utf-8")
         assert "inject" not in text
         assert "ground_truth" not in text
+
+
+def test_every_rule_has_group_and_eval_reads_config() -> None:
+    assert set(RULES["groups"]) == set(RULES["descriptions"])
+    from src.evaluate import _rule_groups
+
+    custom = {**RULES, "groups": {**RULES["groups"], "NEW_RULE": "new_group"}}
+    assert _rule_groups(custom)["NEW_RULE"] == "new_group"
 
 
 @pytest.mark.parametrize("missing", [[], [None]])

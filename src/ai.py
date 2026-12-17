@@ -1,7 +1,7 @@
-"""Gợi ý ánh xạ cột và giải thích cảnh báo bằng SubQ.
+"""Gọi dịch vụ AI: gợi ý ánh xạ cột, phát hiện lỗi từ dữ liệu thô và giải thích cảnh báo.
 
-AI không bao giờ tạo/sửa/xóa cảnh báo, không sửa dữ liệu và không duyệt thay người.
-Mọi kết quả AI đều được kiểm tra lại; lỗi hoặc thiếu key thì dùng phương án dự phòng.
+Bộ phát hiện bằng quy tắc chỉ là phương án dự phòng khi thiếu key hoặc API lỗi.
+Mọi kết quả AI đều được kiểm tra lại trước khi dùng; AI không sửa dữ liệu và không duyệt thay người.
 """
 
 from __future__ import annotations
@@ -12,15 +12,21 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.load import ROLES, _norm_header, suggest_mapping as synonym_mapping
+from src.load import (
+    ROLES, _norm_header, suggest_code_scheme,
+    suggest_mapping as synonym_mapping,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE_PATH = ROOT / "data" / "ai_cache.json"
-PROMPT_VERSION = "1.0"
+PROMPT_VERSION = "2.0"
+ALLOWED_SEVERITIES = ("BLOCK", "REVIEW", "INFO")
+ALLOWED_CODE_SCHEMES = ("auto", "m49", "iso3", "iso2")
 
 SYSTEM_MAPPING = (
     "Bạn là trợ lý ánh xạ cột dữ liệu. Chỉ gợi ý cột cho các vai trò được yêu cầu, "
-    "chỉ dùng tên cột có trong danh sách. Không bịa tên cột. Trả về JSON đúng schema."
+    "chỉ dùng tên cột có trong danh sách, vai trò không xác định được thì trả null. "
+    "Không bịa tên cột. Gợi ý code_scheme phù hợp. Trả về JSON đúng schema."
 )
 SYSTEM_EXPLAIN = (
     "Bạn là chuyên gia chất lượng dữ liệu SDG. Giải thích cảnh báo bằng tiếng Việt, "
@@ -37,9 +43,10 @@ MAPPING_SCHEMA = {
             "required": ROLES,
             "additionalProperties": False,
         },
+        "code_scheme": {"type": "string", "enum": list(ALLOWED_CODE_SCHEMES)},
         "notes": {"type": "string"},
     },
-    "required": ["mapping", "notes"],
+    "required": ["mapping", "code_scheme", "notes"],
     "additionalProperties": False,
 }
 
@@ -64,9 +71,9 @@ def _setting(*names: str, default: str = "") -> str:
 
 def api_config() -> dict:
     return {
-        "key": _setting("SUBQ_API_KEY", "AI_KEY"),
-        "base_url": _setting("SUBQ_BASE_URL", "AI_API", default="https://api.subq.ai/v1"),
-        "model": _setting("SUBQ_MODEL", "MODEL_ID", default="subq-savant-1.4"),
+        "key": _setting("AI_KEY"),
+        "base_url": _setting("AI_API"),
+        "model": _setting("MODEL_ID"),
     }
 
 
@@ -95,11 +102,12 @@ def _write_cache(key: str, entry: dict) -> None:
     CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def _call(payload_text: str, system: str, schema_name: str, schema: dict) -> dict:
+def _call(payload_text: str, system: str, schema_name: str, schema: dict,
+          *, timeout: float = 30.0) -> dict:
     from openai import OpenAI
 
     cfg = api_config()
-    client = OpenAI(api_key=cfg["key"], base_url=cfg["base_url"], timeout=30.0)
+    client = OpenAI(api_key=cfg["key"], base_url=cfg["base_url"], timeout=timeout, max_retries=0)
     response = client.chat.completions.create(
         model=cfg["model"],
         reasoning_effort="low",
@@ -130,13 +138,16 @@ def _meta(extra: dict | None = None) -> dict:
 def suggest_mapping(headers: list[str], sample_rows: list[dict] | None = None) -> dict:
     """Trả về {'mapping', 'source', 'notes', 'meta'} ; luôn có mapping dự phòng."""
     fallback = synonym_mapping(headers)
+    fallback_scheme = suggest_code_scheme(headers)
     if not available():
-        return {"mapping": fallback, "source": "fallback", "notes": "Không có API key.", "meta": _meta()}
+        return {"mapping": fallback, "code_scheme": fallback_scheme, "source": "fallback",
+                "notes": "Không có API key.", "meta": _meta()}
 
     payload = {
         "roles": ROLES,
         "headers": list(headers),
-        "sample_rows": (sample_rows or [])[:3],
+        "sample_rows": (sample_rows or [])[:5],
+        "allowed_code_schemes": list(ALLOWED_CODE_SCHEMES),
     }
     key = _cache_key("mapping", payload)
     cache = _read_cache()
@@ -150,19 +161,25 @@ def suggest_mapping(headers: list[str], sample_rows: list[dict] | None = None) -
             json.dumps(payload, ensure_ascii=False),
             SYSTEM_MAPPING, "column_mapping", MAPPING_SCHEMA,
         )
+        raw_mapping = result.get("mapping") or {}
         mapping = {
-            role: column for role, column in (result.get("mapping") or {}).items()
+            role: column for role, column in raw_mapping.items()
             if role in ROLES and column in headers
         }
+        scheme = result.get("code_scheme")
+        if scheme not in ALLOWED_CODE_SCHEMES:
+            scheme = fallback_scheme
         entry = {
             "mapping": mapping or fallback,
+            "code_scheme": scheme,
             "source": "ai" if mapping else "fallback",
             "notes": str(result.get("notes") or ""),
-            "meta": _meta({"dropped": len(result.get("mapping") or {}) - len(mapping)}),
+            "meta": _meta({"dropped": len(raw_mapping) - len(mapping)}),
         }
     except Exception as exc:  # timeout, 429, JSON hỏng đều dùng dự phòng
         entry = {
             "mapping": fallback,
+            "code_scheme": fallback_scheme,
             "source": "fallback",
             "notes": f"Lỗi AI ({type(exc).__name__}); dùng từ đồng nghĩa.",
             "meta": _meta({"error": type(exc).__name__}),

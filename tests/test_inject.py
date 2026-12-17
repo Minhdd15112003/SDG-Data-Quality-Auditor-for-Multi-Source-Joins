@@ -14,7 +14,7 @@ RULES = load_rules()
 
 
 def _run(a: pd.DataFrame, b: pd.DataFrame, schema_issues=None) -> dict:
-    return detect_all(a, b, RULES, year_start=2015, year_end=2025,
+    return detect_all(a, b, RULES,
                       mapping_confirmed=False, schema_issues=schema_issues)
 
 
@@ -56,3 +56,28 @@ def test_duplicate_injection_does_not_multiply_join() -> None:
     assert any(x["rule_id"] == "KEY_DUPLICATE" for x in result["alerts"])
     assert result["stats"]["duplicates_removed_a"] > 0
     assert len(result["merged"]) == result["stats"]["outer_rows"]
+
+
+def test_arbitrary_csv_headers_load_with_schema_alert_without_blocking() -> None:
+    from src.load import frame_from_mapping, scan_upload, schema_issues_for
+
+    data = b"cot_a,cot_b\nfoo,bar\nbaz,qux\n"
+    df, meta = scan_upload(data, "la.csv")
+    assert meta["rows"] == 2
+    mapping = suggest_mapping(list(df.columns))
+    raw_a = frame_from_mapping(
+        df, filename="la.csv", source_id="A", mapping=mapping,
+        code_scheme="auto", indicator_default="X", unit_default="PERCENT",
+    )
+    raw_b = frame_from_mapping(
+        df, filename="lb.csv", source_id="B", mapping=mapping,
+        code_scheme="auto", indicator_default="X", unit_default="PERCENT",
+    )
+    a = normalize_frame(raw_a, code_scheme="auto", indicator_default="X", unit_default="PERCENT")
+    b = normalize_frame(raw_b, code_scheme="auto", indicator_default="X", unit_default="PERCENT")
+    issues = (schema_issues_for("A", "la.csv", mapping)
+              + schema_issues_for("B", "lb.csv", mapping))
+    result = detect_all(a, b, RULES, mapping_confirmed=True, schema_issues=issues)
+    schema_alerts = [x for x in result["alerts"] if x["rule_id"] == "SCHEMA_COLUMN"]
+    assert len(schema_alerts) == 6
+    assert all(x["iso3"] is None and x["year"] is None for x in schema_alerts)

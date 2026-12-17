@@ -5,7 +5,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(ROOT / ".env")
 
 from src.evaluate import run_all  # noqa: E402
 
@@ -31,6 +36,11 @@ def main() -> int:
         )
     print(f"Cảnh báo có sẵn: {metrics['preexisting']['total']}")
     print(f"An toàn: {metrics['safety']['flagged']}/{metrics['safety']['true_missing']}")
+    sources = metrics.get("detector_sources") or {}
+    base = (sources.get("baseline") or {}).get("detector_source", "—")
+    tuning = [v.get("detector_source") for v in (sources.get("tuning") or {}).values()]
+    evals = [v.get("detector_source") for v in (sources.get("eval") or {}).values()]
+    print(f"Nguồn phát hiện: baseline={base}; tuning={tuning}; eval={evals}")
     return 0
 
 

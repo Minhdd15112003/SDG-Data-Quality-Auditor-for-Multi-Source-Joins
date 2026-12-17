@@ -108,13 +108,21 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 <h1 id="kien-truc-du-an">Kiến trúc dự án</h1>
 <h2 id="1-nguyen-tac-thiet-ke">1. Nguyên tắc thiết kế</h2>
 <ol>
-<li><strong>Quy tắc trước, AI sau.</strong> Mọi kết luận lỗi do code quyết định với ngưỡng trong
-   <code>config/rules.yaml</code>. AI không được tạo/xóa cảnh báo, không sửa dữ liệu, không duyệt.</li>
+<li><strong>AI quyết định phát hiện, quy tắc dự phòng.</strong> AI nhận dữ liệu đã ánh xạ (thô), tự chọn
+   <code>rule_id</code> trong <code>config/rules.yaml</code> và mức độ <code>BLOCK/REVIEW/INFO</code>; hệ thống kiểm tra schema,
+   <code>rule_id</code>, mức độ, <code>iso3</code>/<code>year</code> và tham chiếu hàng rồi dựng trường kỹ thuật. Một lỗi AI hoặc
+   cảnh báo không hợp lệ khiến <strong>toàn bộ</strong> lần chạy dùng bộ quy tắc dự phòng. AI không sửa dữ liệu,
+   không duyệt.</li>
 <li><strong>Không tự sửa dữ liệu.</strong> Hệ thống chỉ báo lỗi, đề xuất hướng xử lý; người duyệt quyết định.</li>
-<li><strong>Truy vết được.</strong> Mỗi cảnh báo trỏ về <code>source_file</code> + <code>source_row</code> và giữ <code>raw_rows</code>.</li>
-<li><strong>Cổng riêng tư đặt trước.</strong> File bị quét PII trước khi parse, trước khi gọi AI.</li>
-<li><strong>Tách bộ phát hiện khỏi đáp án.</strong> <code>src/rules.py</code> không import <code>src/inject.py</code> hay ground truth.</li>
-<li><strong>Cấu hình có phiên bản.</strong> Thay đổi ngưỡng/mức độ phải tăng <code>version</code> trong <code>rules.yaml</code>.</li>
+<li><strong>Truy vết được.</strong> Mỗi cảnh báo trỏ về <code>source_file</code> + <code>source_row</code>, giữ <code>raw_rows</code> và ghi rõ
+   <code>decision_source</code> (<code>ai</code> hoặc <code>rule_fallback</code>).</li>
+<li><strong>Cổng riêng tư đặt trước.</strong> File bị quét PII trước khi parse, trước khi gọi AI. Không có
+   checkbox đồng ý gửi AI riêng; khi chạy, dữ liệu đã ánh xạ được gửi tới AI và giao diện nêu rõ.</li>
+<li><strong>Tách bộ phát hiện khỏi đáp án.</strong> <code>src/rules.py</code>, <code>src/ai_detect.py</code>, <code>src/ai.py</code>,
+   <code>src/merge.py</code>, <code>src/normalize.py</code>, <code>src/keys.py</code> không import <code>src/inject.py</code> hay ground truth.</li>
+<li><strong>Cấu hình có phiên bản.</strong> Thay đổi ngưỡng/mức độ/nhóm phải tăng <code>version</code> trong <code>rules.yaml</code>.</li>
+<li><strong>Không bắt buộc cột cố định.</strong> Header lạ vẫn nạp; thiếu vai trò cốt lõi vẫn chạy và sinh
+   <code>SCHEMA_COLUMN</code> mức bảng/cột.</li>
 </ol>
 <h2 id="2-so-o-thanh-phan">2. Sơ đồ thành phần</h2>
 <div class="mermaid">flowchart TB
@@ -131,10 +139,12 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
         KEYS[keys.py]
         NORM[normalize.py]
         PRIV[privacy.py]
-        RULES[rules.py]
+        RULES[rules.py fallback]
+        DETECT[ai_detect.py]
         MERGE[merge.py]
         AUDIT[audit.py]
-        AI[ai.py]
+        AI[ai.py client]
+        AICACHE[(data/ai_cache.json)]
     end
 
     subgraph EVAL["Đánh giá - src"]
@@ -149,14 +159,17 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 
     subgraph DATA["Dữ liệu"]
         RAW[data/raw/*.csv + manifest.json]
-        REP[reports/rai_report.md + metrics.json]
+        REP[reports/rai_report.md + metrics.json + ai_decisions/]
         DB[data/audit.sqlite3]
     end
 
     S1 --> PRIV --> LOAD --> NORM --> KEYS
     S2 --> LOAD
-    S2 --> NORM
-    S2 --> RULES
+    S2 --> DETECT
+    DETECT --> AI
+    DETECT --> RULES
+    DETECT --> MERGE
+    S1 --> AI
     S3 --> RULES
     S4 --> AUDIT
     S4 --> PRIV
@@ -164,12 +177,13 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
     LOAD --> SRC
     LOAD --> RAW
     RULES --> RUL
-    RULES --> MERGE
+    DETECT --> RUL
     EV --> INJECT
-    EV --> RULES
+    EV --> DETECT
     EV --> REP
     S2 --> AI
     S3 --> AI
+    AI --> AICACHE
     AI --> PRIV
     AUDIT --> DB
 </div>
@@ -190,12 +204,12 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>src/load.py</code></td>
-<td>Đọc CSV, giới hạn dung lượng, dò encoding, gợi ý ánh xạ, nạp cặp mẫu, tính SHA</td>
-<td><code>read_csv_bytes</code>, <code>scan_upload</code>, <code>suggest_mapping</code>, <code>frame_from_mapping</code>, <code>load_sample_pair</code></td>
+<td>Đọc CSV, giới hạn dung lượng, dò encoding, gợi ý ánh xạ + mã, kiểm tra vai trò thiếu, nạp cặp mẫu, tính SHA</td>
+<td><code>read_csv_bytes</code>, <code>scan_upload</code>, <code>suggest_mapping</code>, <code>suggest_code_scheme</code>, <code>missing_roles</code>, <code>schema_issues_for</code>, <code>frame_from_mapping</code>, <code>load_sample_pair</code></td>
 </tr>
 <tr>
 <td><code>src/privacy.py</code></td>
-<td>Quét PII, từ chối dữ liệu cá nhân, xuất CSV an toàn</td>
+<td>Quét PII, từ chối dữ liệu cá nhân, xuất CSV an toàn (kể cả <code>decision_source</code>)</td>
 <td><code>scan_dataframe</code>, <code>assert_safe</code>, <code>safe_export</code></td>
 </tr>
 <tr>
@@ -215,8 +229,13 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>src/rules.py</code></td>
-<td>10 quy tắc, gắn <code>quality_flag</code>, giải thích cảnh báo bằng quy tắc</td>
+<td>10 quy tắc dự phòng, gắn <code>quality_flag</code>, giải thích cảnh báo</td>
 <td><code>detect_all</code>, <code>key_alerts</code>, <code>period_alerts</code>, <code>unit_alerts</code>, <code>value_alerts</code>, <code>apply_quality_flags</code>, <code>explain_alert_rule</code></td>
+</tr>
+<tr>
+<td><code>src/ai_detect.py</code></td>
+<td>AI phát hiện từ dữ liệu thô theo lô địa phương, schema JSON nghiêm ngặt, kiểm tra cảnh báo, lưu quyết định theo seed, fallback toàn lần chạy</td>
+<td><code>detect_with_ai</code>, <code>DecisionStore</code>, <code>_build_chunks</code>, <code>_build_payload</code>, <code>_validate_alerts</code></td>
 </tr>
 <tr>
 <td><code>src/audit.py</code></td>
@@ -225,7 +244,7 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>src/ai.py</code></td>
-<td>Gọi SubQ (OpenAI-compatible), schema JSON, cache, dự phòng</td>
+<td>Gọi AI (OpenAI-compatible), schema JSON, cache, dự phòng cho mapping/explain</td>
 <td><code>suggest_mapping</code>, <code>explain_alert</code>, <code>_call</code>, <code>api_config</code></td>
 </tr>
 <tr>
@@ -235,8 +254,8 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>src/evaluate.py</code></td>
-<td>Chấm điểm, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, render báo cáo</td>
-<td><code>run_all</code>, <code>run_seed</code>, <code>score_seed</code>, <code>aggregate</code>, <code>render_report</code></td>
+<td>Chấm điểm, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, dùng nhóm lỗi từ config, báo cáo nguồn phát hiện</td>
+<td><code>run_all</code>, <code>run_seed</code>, <code>score_seed</code>, <code>aggregate</code>, <code>render_report</code>, <code>_rule_groups</code></td>
 </tr>
 <tr>
 <td><code>scripts/fetch_data.py</code></td>
@@ -255,24 +274,26 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
     A[CSV A] --> B[load.read_csv_bytes]
     B --> C[privacy.scan_dataframe]
     C -->|có PII| X[Từ chối, không parse, không gọi AI]
-    C -->|sạch| D[load.frame_from_mapping]
+    C -->|sạch| A1[app._auto_map_loaded: AI hoặc từ đồng nghĩa]
+    A1 --> D[load.frame_from_mapping]
     E[CSV B] --> B2[load.read_csv_bytes] --> C2[quét PII] --> D2[frame_from_mapping]
     D --> N[normalize.normalize_frame]
     D2 --> N
     N --> K[keys.normalize_code: M49/ISO2/ISO3 -> ISO3]
-    K --> R1[rules.key_alerts + duplicate_alerts]
-    R1 --> R2[rules.period_alerts]
-    R2 --> R3[rules.unit_alerts]
-    R3 --> J[merge.outer_join + deduplicate]
-    J --> R4[rules.value_alerts]
-    R4 --> F[rules.apply_quality_flags]
-    F --> O[Kết quả: alerts, merged, stats]
+    K --> DET[ai_detect.detect_with_ai + raw A/B]
+    DET -->|AI hợp lệ| AL[alerts decision_source=ai]
+    DET -->|thiếu key / lỗi / cảnh báo sai| FB[rules.detect_all, toàn bộ decision_source=rule_fallback]
+    AL --> J[merge.outer_join + deduplicate]
+    FB --> J
+    J --> F[rules.apply_quality_flags theo severity]
+    F --> O[Kết quả: alerts, merged, stats, detector_source]
     O --> UI1[Màn 3: lọc, lý do, hàng gốc]
     O --> UI2[Màn 4: duyệt, xuất CSV]
-    O --> A1[audit.log_event]
+    O --> A1A[audit.log_event]
 </div>
-<p>Thứ tự cố định: schema → khóa → trùng khóa → kỳ → đơn vị → ghép → giá trị → gắn cờ.
-Lý do: lỗi khóa làm sai khóa ghép nên phải bắt trước; lỗi đơn vị phải chặn trước khi so giá trị.</p>
+<p>Thứ tự khi AI chạy: chia lô theo địa phương → gọi AI → kiểm tra toàn bộ cảnh báo → ghép → gắn
+cờ. Khi fallback, <code>rules.detect_all</code> giữ thứ tự schema → khóa → trùng khóa → kỳ → đơn vị → ghép →
+giá trị → gắn cờ.</p>
 <h2 id="5-hop-ong-du-lieu">5. Hợp đồng dữ liệu</h2>
 <h3 id="51-bang-chuan-hoa-mot-dong-mot-quan-sat">5.1 Bảng chuẩn hóa (một dòng = một quan sát)</h3>
 <table>
@@ -345,21 +366,27 @@ Lý do: lỗi khóa làm sai khóa ghép nên phải bắt trước; lỗi đơn
   &quot;source_row&quot;: null,
   &quot;raw_rows&quot;: [],
   &quot;evidence&quot;: { &quot;indicator&quot;: &quot;17.6.1&quot;, &quot;units_a&quot;: [&quot;PER_100_POP&quot;], &quot;units_b&quot;: [&quot;COUNT&quot;] },
-  &quot;rule_version&quot;: &quot;1.0.0&quot;
+  &quot;rule_version&quot;: &quot;1.1.0&quot;,
+  &quot;decision_source&quot;: &quot;ai&quot;
 }
 </code></pre>
+<p>Cảnh báo fallback có <code>decision_source: "rule_fallback"</code>; cảnh báo AI có thêm trong <code>evidence</code>:
+<code>ai_reason</code>, <code>ai_model</code>, <code>ai_prompt_version</code>, danh sách hàng gốc. Mức độ trong cảnh báo điều khiển
+<code>quality_flag</code> trên bảng ghép.</p>
 <h3 id="53-manifest-datarawmanifestjson">5.3 Manifest (<code>data/raw/manifest.json</code>)</h3>
 <p>Mỗi nguồn ghi: <code>source, url, params, fetched_at, file, sha256, rows, rows_fetched, entities,
 years, unit, dimension_values / aggregates_removed, unmapped_or_aggregate_codes /
 codes_not_in_country_list, rows_without_value</code>. Đây là bằng chứng "phiên bản hai nguồn".</p>
 <h2 id="6-cau-hinh">6. Cấu hình</h2>
-<p><code>config/rules.yaml</code> (v1.0.0):</p>
+<p><code>config/rules.yaml</code> (v1.1.0):</p>
 <ul>
 <li><code>thresholds</code>: <code>value_diff_pct_points: 1.0</code>, <code>value_diff_relative: 0.05</code>,
   <code>scale_factors: [100, 0.01, 1000, 0.001, 1000000]</code>, <code>scale_rel_tolerance: 0.05</code>,
   <code>percent_min/max: 0/100</code>, <code>max_file_mb: 20</code>, <code>year_min/max</code>.</li>
-<li><code>severities</code>: BLOCK/REVIEW/INFO cho từng mã.</li>
-<li><code>descriptions</code>: mô tả tiếng Việt.</li>
+<li><code>severities</code>: BLOCK/REVIEW/INFO mặc định cho từng mã (fallback); AI được tự chọn mức.</li>
+<li><code>descriptions</code>: mô tả tiếng Việt — cũng là danh mục <code>rule_id</code> AI được phép dùng.</li>
+<li><code>groups</code>: nhóm lỗi cho đánh giá (<code>period</code>, <code>unit</code>, <code>key</code>, <code>duplicate</code>, <code>schema</code>, <code>format</code>);
+  thêm quy tắc mới chỉ cần khai báo trong config, bộ đánh giá đọc <code>groups</code> động.</li>
 <li><code>labels_vi</code>: tên hiển thị trên giao diện.</li>
 <li><code>version</code>: phiên bản quy tắc, gắn vào từng cảnh báo.</li>
 </ul>
@@ -371,11 +398,15 @@ codes_not_in_country_list, rows_without_value</code>. Đây là bằng chứng "
 </ul>
 <h2 id="7-tach-bo-phat-hien-khoi-anh-gia">7. Tách bộ phát hiện khỏi đánh giá</h2>
 <ul>
-<li><code>src/rules.py</code> chỉ nhận hai DataFrame và <code>rules</code>; không đọc <code>data/eval/</code>, không import <code>inject</code>.</li>
+<li><code>src/rules.py</code> và <code>src/ai_detect.py</code> chỉ nhận hai DataFrame (và raw đã ánh xạ), <code>rules</code>; không
+  đọc <code>data/eval/</code>, không import <code>inject</code>.</li>
 <li><code>src/inject.py</code> tạo bản sao lỗi + <code>ground_truth</code> (bảng <code>error_group, error_type, iso3, year,
   source_file, source_row, old_value, new_value</code>).</li>
-<li><code>src/evaluate.py</code> là nơi duy nhất ghép cảnh báo với đáp án.</li>
-<li>Test <code>test_detector_does_not_import_inject</code> chặn hồi quy.</li>
+<li><code>src/evaluate.py</code> là nơi duy nhất ghép cảnh báo với đáp án. Nó gọi <code>detect_with_ai</code> với đúng bộ
+  phát hiện dùng trên giao diện; quyết định AI lưu theo seed ở <code>reports/ai_decisions/seed_{seed}.json</code>
+  (hash lô gồm payload, rules, model, prompt version) để lần chạy sau dùng lại không cần gọi API.
+  Baseline dùng <code>baseline.json</code>. Nếu baseline fallback thì mọi seed fallback đồng bộ để cùng nguồn.</li>
+<li>Test <code>test_detector_does_not_import_injection_or_ground_truth</code> chặn hồi quy cho cả <code>ai_detect.py</code>.</li>
 </ul>
 <p>Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu người dùng, vừa chạy trên dữ liệu tiêm lỗi.</p>
 <h2 id="8-rieng-tu-an-toan-ai">8. Riêng tư, an toàn, AI</h2>
@@ -386,10 +417,20 @@ codes_not_in_country_list, rows_without_value</code>. Đây là bằng chứng "
   (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>).</li>
 <li><strong>Nhật ký</strong>: <code>data/audit.sqlite3</code>, trigger chặn <code>UPDATE</code>/<code>DELETE</code>; sự kiện gồm <code>load_sample</code>,
   <code>load_upload</code>, <code>detect</code>, <code>review</code>, <code>ai_explain</code>, <code>evaluation</code>.</li>
-<li><strong>AI</strong>: gửi tối đa headers + 3 dòng mẫu (mapping) hoặc evidence cảnh báo (giải thích);
-  không gửi toàn bộ bảng. Kết quả phải khớp schema JSON; gợi ý cột phải tồn tại trong file.
-  Thiếu key/lỗi/timeout/429/JSON hỏng → dự phòng từ đồng nghĩa hoặc mẫu tiếng Việt.
-  Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt.</li>
+<li><strong>AI</strong>:</li>
+<li>Ánh xạ: gửi header + tối đa 5 dòng mẫu, schema JSON có <code>code_scheme</code>; gợi ý cột phải tồn tại.
+    File tải lên được tự động gọi ngay sau khi nạp; lỗi/không key thì giữ gợi ý từ đồng nghĩa.</li>
+<li>Phát hiện: gửi dữ liệu đã ánh xạ theo lô địa phương (tối đa 10 địa phương / ~300 dòng/lô,
+    gồm cả hai nguồn, mọi năm trong khoảng so sánh) + danh mục quy tắc/ngưỡng + bảng mã/tên quốc
+    gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (<code>rule_id</code>,
+    <code>severity</code>, <code>side</code>, <code>rows</code>, <code>reason</code>); <code>iso3</code>/<code>year</code>/<code>source_file</code> hệ thống tự dựng.
+    Không temperature, <code>reasoning_effort="low"</code>, JSON schema strict với mọi property bắt buộc
+    và <code>additionalProperties: false</code>. Không có checkbox đồng ý gửi AI; giao diện ghi rõ.</li>
+<li>Giải thích: chỉ gửi cảnh báo + bằng chứng.</li>
+<li>Thiếu key/lỗi/timeout/429/JSON hỏng/trả lời sai schema hoặc cảnh báo không hợp lệ → fallback
+    toàn lần chạy (ánh xạ: từ đồng nghĩa; phát hiện: bộ quy tắc; giải thích: mẫu tiếng Việt).</li>
+<li>Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; <code>src/ai.py._call</code> không retry
+    mặc định (<code>max_retries=0</code>) để lỗi/timeout không kéo dài.</li>
 </ul>
 <h2 id="9-cay-thu-muc">9. Cây thư mục</h2>
 <pre><code class="language-text">app.py                     # 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh
@@ -401,7 +442,8 @@ src/
   rules.py                 # 10 quy tắc + giải thích quy tắc
   privacy.py               # PII + xuất an toàn
   audit.py                 # SQLite append-only
-  ai.py                    # SubQ + dự phòng + cache
+  ai.py                    # AI client + dự phòng + cache
+  ai_detect.py             # AI phát hiện trên dữ liệu thô + kiểm tra + lưu quyết định
   inject.py                # tiêm lỗi + ground truth
   evaluate.py              # chấm điểm + báo cáo
 config/
@@ -413,9 +455,9 @@ scripts/
 data/
   raw/                     # 4 CSV + manifest.json (commit kèm repo)
   eval/                    # sinh khi chạy, không commit
-reports/                   # metrics.json, rai_report.md, mẫu cảnh báo
+reports/                   # metrics.json, rai_report.md, mẫu cảnh báo, ai_decisions/
 static/                    # web tĩnh sinh từ docs/, phục vụ tại /app/static/
-tests/                     # quy tắc, tiêm lỗi, AI, fetch
+tests/                     # quy tắc, tiêm lỗi, AI/fallback, app, fetch
 docs/                      # tài liệu này
 </code></pre>
 <h2 id="10-chay-va-phu-thuoc">10. Chạy và phụ thuộc</h2>
@@ -433,8 +475,9 @@ docs/                      # tài liệu này
 <li>Đổi "địa phương" từ quốc gia sang tỉnh/thành: thay bảng mã trong <code>src/keys.py</code>, giữ nguyên
   khóa ghép và quy tắc.</li>
 <li>Thêm cặp chỉ tiêu: khai báo trong <code>config/sources.yaml</code>, không sửa code phát hiện.</li>
-<li>Thêm quy tắc: thêm hàm trong <code>src/rules.py</code>, ngưỡng + mức + nhãn trong <code>rules.yaml</code>,
-  tăng <code>version</code>, thêm ca dương/âm trong <code>tests/test_rules.py</code>.</li>
+<li>Thêm quy tắc: thêm hàm fallback trong <code>src/rules.py</code>, mô tả + mức + nhãn + nhóm trong
+  <code>rules.yaml</code>, tăng <code>version</code>; AI tự thấy mã mới trong danh mục gửi kèm; bộ đánh giá đọc <code>groups</code>
+  từ config. Thêm ca dương/âm trong <code>tests/test_rules.py</code>.</li>
 <li>Thay SQLite bằng kho log tập trung: chỉ thay <code>src/audit.py</code>, giữ nguyên lời gọi.</li>
 </ul>
 </article>

@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import audit, privacy
+from src import ai, audit, privacy
+from src.ai_detect import DECISIONS_DIR, detect_with_ai
 from src.inject import inject_pair, write_injected
 from src.load import (
     LoadError, frame_from_mapping, load_sample_pair, read_csv_bytes, suggest_mapping,
@@ -24,6 +25,8 @@ RULE_TO_GROUP = {
     "PERIOD_MISSING_ONE": "period",
     "PERIOD_GAP_BOTH": "period",
     "UNIT_SCALE_SUSPECT": "unit",
+    "UNIT_DECLARED_MISMATCH": "unit",
+    "VALUE_DIFF": "unit",
     "KEY_UNMAPPED": "key",
     "KEY_NAME_MISMATCH": "key",
     "KEY_DUPLICATE": "duplicate",
@@ -31,6 +34,14 @@ RULE_TO_GROUP = {
     "KEY_FORMAT": "format",
 }
 GROUPS = ["period", "unit", "key", "duplicate", "schema", "format"]
+
+
+def _rule_groups(rules: dict | None) -> dict[str, str]:
+    """Lấy nhóm lỗi từ config; bảng hard-code chỉ là dự phòng cho config cũ."""
+    merged = dict(RULE_TO_GROUP)
+    if rules:
+        merged.update(rules.get("groups") or {})
+    return merged
 
 
 def _base(path: str | None) -> str:
@@ -49,17 +60,21 @@ def clean_pair() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     return a, b, pair
 
 
-def baseline_alerts(a: pd.DataFrame, b: pd.DataFrame, rules: dict,
-                    year_start: int | None, year_end: int | None) -> list[dict]:
-    return detect_all(a, b, rules, year_start=year_start, year_end=year_end)["alerts"]
+def baseline_alerts(a: pd.DataFrame, b: pd.DataFrame, rules: dict, *,
+                    raw_a: pd.DataFrame | None = None, raw_b: pd.DataFrame | None = None,
+                    store_path: Path | None = None, use_ai: bool = True) -> dict:
+    return detect_with_ai(
+        a, b, rules, raw_a=raw_a, raw_b=raw_b,
+        store_path=store_path, use_ai=use_ai,
+    )
 
 
 def _sig(alert: dict) -> tuple:
     return (alert["rule_id"], alert.get("iso3"), alert.get("year"))
 
 
-def alert_matches_gt(alert: dict, gt: dict) -> bool:
-    group = RULE_TO_GROUP.get(alert["rule_id"])
+def alert_matches_gt(alert: dict, gt: dict, rules: dict | None = None) -> bool:
+    group = _rule_groups(rules).get(alert["rule_id"])
     if group != gt.get("error_group"):
         return False
     if group == "schema":
@@ -80,7 +95,9 @@ def alert_matches_gt(alert: dict, gt: dict) -> bool:
 
 def score_seed(seed: int, alerts: list[dict], gt_df: pd.DataFrame,
                baseline: list[dict], merged: pd.DataFrame,
-               third_map: dict[str, str]) -> dict:
+               third_map: dict[str, str], *, rules: dict | None = None) -> dict:
+    rule_groups = _rule_groups(rules)
+    group_order = list(dict.fromkeys([*GROUPS, *rule_groups.values()]))
     gt = gt_df.to_dict("records")
     matched_gt: set[int] = set()
     matched_alerts: set[int] = set()
@@ -88,7 +105,7 @@ def score_seed(seed: int, alerts: list[dict], gt_df: pd.DataFrame,
         for j, item in enumerate(gt):
             if j in matched_gt:
                 continue
-            if alert_matches_gt(alert, item):
+            if alert_matches_gt(alert, item, rules):
                 matched_gt.add(j)
                 matched_alerts.add(i)
                 break
@@ -120,10 +137,12 @@ def score_seed(seed: int, alerts: list[dict], gt_df: pd.DataFrame,
             preexisting += 1
             continue
         fp_alerts += 1
-        fp_by_group[RULE_TO_GROUP.get(alert["rule_id"], "other")] += 1
+        fp_by_group[rule_groups.get(alert["rule_id"], "other")] += 1
 
     groups = {}
-    for group in GROUPS:
+    if fp_by_group.get("other"):
+        group_order.append("other")
+    for group in group_order:
         tp, fn, fp = tp_by_group[group], fn_by_group[group], fp_by_group[group]
         precision = tp / (tp + fp) if tp + fp else None
         recall = tp / (tp + fn) if tp + fn else None
@@ -190,7 +209,7 @@ def completeness_thirds(a: pd.DataFrame, b: pd.DataFrame,
 
 
 def load_injected(path: Path, side: str, scheme: str, indicator: str,
-                  unit_default: str) -> tuple[pd.DataFrame, list[dict]]:
+                  unit_default: str) -> tuple[pd.DataFrame, list[dict], pd.DataFrame]:
     df = read_csv_bytes(path.read_bytes(), path.name)
     mapping = suggest_mapping(list(df.columns))
     renamed = "gia_tri" in df.columns and "value" not in df.columns
@@ -206,34 +225,42 @@ def load_injected(path: Path, side: str, scheme: str, indicator: str,
             "side": side, "source_file": path.name, "role": "value",
             "suggested_column": "gia_tri", "confirmed": False,
         })
-    return normalized, issues
+    return normalized, issues, raw
 
 
 def run_seed(seed: int, a: pd.DataFrame, b: pd.DataFrame, rules: dict,
              baseline: list[dict], third_map: dict[str, str], out_root: Path,
-             year_start: int, year_end: int) -> tuple[dict, dict]:
+             year_start: int, year_end: int, *,
+             store_path: Path | None = None, use_ai: bool = True,
+             disabled_reason: str | None = None) -> tuple[dict, dict]:
     injected = inject_pair(a, b, seed, errors_per_type=6, third_map=third_map,
                             year_start=year_start, year_end=year_end)
     out_dir = out_root / f"seed_{seed}"
     paths = write_injected(injected, out_dir)
-    bad_a, issues_a = load_injected(paths["A"], "A", "m49", "17.8.1", "PERCENT")
-    bad_b, issues_b = load_injected(paths["B"], "B", "iso3", "17.8.1", "PERCENT")
-    result = detect_all(
-        bad_a, bad_b, rules, year_start=year_start, year_end=year_end,
+    bad_a, issues_a, raw_a = load_injected(paths["A"], "A", "m49", "17.8.1", "PERCENT")
+    bad_b, issues_b, raw_b = load_injected(paths["B"], "B", "iso3", "17.8.1", "PERCENT")
+    result = detect_with_ai(
+        bad_a, bad_b, rules, raw_a=raw_a, raw_b=raw_b,
         mapping_confirmed=False, schema_issues=issues_a + issues_b,
+        store_path=store_path, use_ai=use_ai, disabled_reason=disabled_reason,
     )
     score = score_seed(seed, result["alerts"], injected["ground_truth"], baseline,
-                       result["merged"], third_map)
+                       result["merged"], third_map, rules=rules)
     pd.DataFrame([
         {
             "alert_id": x["alert_id"], "rule_id": x["rule_id"], "severity": x["severity"],
             "iso3": x["iso3"], "year": x["year"], "source_file": x["source_file"],
             "source_row": x["source_row"],
+            "decision_source": x.get("decision_source"),
             "evidence": json.dumps(x["evidence"], ensure_ascii=False),
         }
         for x in result["alerts"]
     ]).to_csv(out_dir / "alerts.csv", index=False, encoding="utf-8")
-    return score, {"alerts": result["alerts"], "merged": result["merged"], "stats": result["stats"]}
+    return score, {
+        "alerts": result["alerts"], "merged": result["merged"], "stats": result["stats"],
+        "detector_source": result.get("detector_source"),
+        "ai_meta": result.get("ai_meta") or {},
+    }
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float | None, float | None]:
@@ -248,7 +275,10 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float | None, float | None]
 
 def aggregate(scores: list[dict]) -> dict:
     summary = {}
-    for group in GROUPS:
+    group_names = list(GROUPS)
+    if scores:
+        group_names += [g for g in scores[0]["groups"] if g not in group_names]
+    for group in group_names:
         rows = [s["groups"][group] for s in scores]
         tp = sum(r["tp"] for r in rows)
         fp = sum(r["fp"] for r in rows)
@@ -477,21 +507,67 @@ def _table(headers: list[str], rows: list[list]) -> str:
     return "\n".join(lines)
 
 
+def _detector_rows(metrics: dict) -> list[list]:
+    sources = metrics.get("detector_sources") or {}
+    rows = []
+    groups = [("baseline", sources.get("baseline"))]
+    for key in ("tuning", "eval"):
+        for seed, info in (sources.get(key) or {}).items():
+            groups.append((f"{key} {seed}", info))
+    for name, info in groups:
+        if not info:
+            continue
+        meta = info.get("ai_meta") or {}
+        rows.append([
+            name,
+            info.get("detector_source") or "—",
+            meta.get("model") or "—",
+            meta.get("prompt_version") or "—",
+            meta.get("chunks"),
+            f"{meta.get('live', 0)}/{meta.get('cache', 0)}/{meta.get('recorded', 0)}",
+            meta.get("reason") or "",
+        ])
+    return rows
+
+
 def render_report(metrics: dict) -> str:
+    detector_rows = _detector_rows(metrics)
+    detector_sources = sorted({row[1] for row in detector_rows if row[1] != "—"})
     lines = [
         "# Báo cáo minh chứng Responsible AI",
         "",
         "Báo cáo này được sinh tự động từ kết quả chạy thật của `scripts/run_eval.py`.",
         f"- Bộ quy tắc: phiên bản `{metrics['rules_version']}`",
+        f"- Nguồn bộ phát hiện: {', '.join(detector_sources) if detector_sources else 'không rõ'}",
         f"- Seed đánh giá: {metrics['eval_seeds']}",
         f"- Seed hiệu chỉnh: {metrics['tuning_seeds']}",
         "",
         "## 1. Dữ liệu và phương pháp",
         "Cặp 1 (UN `IT_USE_ii99` và World Bank `IT.NET.USER.ZS`) được dùng để đo precision/recall.",
         "Mỗi seed tạo một bản sao lỗi bằng `src/inject.py`; bộ phát hiện không đọc ground truth.",
+        "AI nhận dữ liệu thô đã ánh xạ theo lô địa phương, tự chọn `rule_id` trong `config/rules.yaml` "
+        "và mức độ `BLOCK/REVIEW/INFO`; thiếu key hoặc lỗi AI thì cả lần chạy dùng bộ quy tắc dự phòng. "
+        "Quyết định AI được lưu theo hash lô tại `reports/ai_decisions/` để chạy lại cùng seed cho "
+        "cùng cảnh báo và cùng chỉ số.",
         "Lỗi chỉ được tiêm vào các khóa nằm trong khoảng năm đánh giá và có giá trị ở cả hai nguồn, "
         "để recall đo đúng các ô có thể so sánh được. Cảnh báo có sẵn trên dữ liệu sạch được chấm riêng, "
         "không tính vào TP/FP.",
+        "",
+        "### Nguồn quyết định phát hiện theo lần chạy",
+        _table(
+            ["Lần chạy", "Nguồn", "Model", "Prompt", "Số lô", "Live/cache/recorded", "Lý do fallback"],
+            detector_rows,
+        ) if detector_rows else "Không có dữ liệu nguồn phát hiện.",
+    ]
+    if len(detector_sources) > 1:
+        lines.append("")
+        lines.append("> **Cảnh báo:** các lần chạy dùng nguồn phát hiện khác nhau; chỉ số bên dưới "
+                     "là tổng hợp thực tế theo từng seed, xem bảng nguồn ở trên.")
+    elif detector_sources == ["rule_fallback"]:
+        lines.append("")
+        lines.append("> **Lưu ý:** toàn bộ lần đánh giá này dùng bộ quy tắc dự phòng; lý do cụ thể "
+                     "ở cột cuối bảng nguồn. Không có cảnh báo AI nào được trộn vào chỉ số.")
+    lines += [
         "",
         "### Cảnh báo có sẵn trên dữ liệu sạch",
     ]
@@ -566,6 +642,12 @@ def render_report(metrics: dict) -> str:
         "## 9. Hạn chế",
         "- Hai nguồn Internet/băng rộng đều do ITU cung cấp nên không độc lập; khớp nhau không chứng minh dữ liệu đúng.",
         "- Bộ tiêm lỗi chỉ dựa trên cặp 1 và một số kiểu lỗi tổng hợp; chưa bao phủ lỗi ngữ nghĩa của chỉ tiêu.",
+        "- AI có thể bỏ sót hoặc báo nhầm; mọi cảnh báo AI được kiểm tra rule_id, mức độ và tham chiếu hàng, "
+        "và nếu một lô lỗi/không hợp lệ thì cả lần chạy chuyển sang bộ quy tắc dự phòng.",
+        "- Khi có API key, lần chạy đầu gọi AI thật; các lần sau dùng lại quyết định đã lưu tại "
+        "`reports/ai_decisions/` nên cùng seed cho cùng cảnh báo và chỉ số. Nếu nguồn phát hiện khác nhau "
+        "giữa các seed, bảng nguồn ở mục 1 ghi rõ.",
+        "- AI không sửa dữ liệu và không duyệt thay người; mọi kết quả vẫn cần người duyệt đối chiếu hàng gốc.",
         "- Chấm điểm theo một nhóm lỗi cho mỗi cảnh báo. Khi mã bị sửa thành mã không ánh xạ được, "
         "quy tắc PERIOD cũng báo thiếu năm ở khóa gốc; cảnh báo dây chuyền này bị tính FP cho nhóm period, "
         "nên precision của period thấp hơn các nhóm khác.",
@@ -583,6 +665,23 @@ def render_report(metrics: dict) -> str:
     return "\n".join(lines)
 
 
+def _store_complete(path: Path) -> bool:
+    if not path.exists():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return bool(data.get("complete")) and isinstance(data.get("chunks"), dict)
+    except (json.JSONDecodeError, OSError):
+        return False
+
+
+def _source_info(result: dict) -> dict:
+    return {
+        "detector_source": result.get("detector_source") or "rule_fallback",
+        "ai_meta": result.get("ai_meta") or {},
+    }
+
+
 def run_all(*, eval_seeds: list[int] | None = None, tuning_seeds: list[int] | None = None,
             year_start: int = 2015, year_end: int = 2025,
             write: bool = True, out_root: Path | None = None) -> dict:
@@ -590,20 +689,52 @@ def run_all(*, eval_seeds: list[int] | None = None, tuning_seeds: list[int] | No
     tuning_seeds = tuning_seeds or [1, 2, 3]
     rules = load_rules()
     a, b, pair = clean_pair()
-    baseline = baseline_alerts(a, b, rules, year_start, year_end)
+    decisions_dir = DECISIONS_DIR
+    baseline_store = decisions_dir / "baseline.json"
+    seed_stores = {
+        seed: decisions_dir / f"seed_{seed}.json"
+        for seed in [*tuning_seeds, *eval_seeds]
+    }
+    stores_ready = _store_complete(baseline_store) and all(
+        _store_complete(path) for path in seed_stores.values()
+    )
+    # Thiếu key và chưa có đủ quyết định đã lưu thì cả bộ đánh giá dùng cùng bộ quy tắc dự phòng.
+    use_ai = bool(ai.available() or stores_ready)
+
+    base_result = baseline_alerts(
+        a, b, rules,
+        raw_a=pair["a"], raw_b=pair["b"],
+        store_path=baseline_store, use_ai=use_ai,
+    )
+    baseline = base_result["alerts"]
+    detector_sources = {"baseline": _source_info(base_result), "tuning": {}, "eval": {}}
+    disabled_reason = None
+    if use_ai and base_result.get("detector_source") != "ai":
+        # Baseline không dùng được AI thì tắt AI cho toàn bộ seed để cùng một bộ phát hiện.
+        use_ai = False
+        disabled_reason = ("Fallback đồng bộ theo baseline: "
+                           + str((base_result.get("ai_meta") or {}).get("reason") or "AI không khả dụng"))
     third_map, _ = completeness_thirds(a, b, year_start, year_end)
     out_root = out_root or (ROOT / "data" / "eval")
     out_root.mkdir(parents=True, exist_ok=True)
 
     tuning_scores = []
     for seed in tuning_seeds:
-        score, _ = run_seed(seed, a, b, rules, baseline, third_map, out_root, year_start, year_end)
+        score, run = run_seed(
+            seed, a, b, rules, baseline, third_map, out_root, year_start, year_end,
+            store_path=seed_stores[seed], use_ai=use_ai, disabled_reason=disabled_reason,
+        )
         tuning_scores.append(score)
+        detector_sources["tuning"][str(seed)] = _source_info(run)
     scores = []
     first_run = None
     for seed in eval_seeds:
-        score, run = run_seed(seed, a, b, rules, baseline, third_map, out_root, year_start, year_end)
+        score, run = run_seed(
+            seed, a, b, rules, baseline, third_map, out_root, year_start, year_end,
+            store_path=seed_stores[seed], use_ai=use_ai, disabled_reason=disabled_reason,
+        )
         scores.append(score)
+        detector_sources["eval"][str(seed)] = _source_info(run)
         if first_run is None:
             first_run = run
 
@@ -613,6 +744,7 @@ def run_all(*, eval_seeds: list[int] | None = None, tuning_seeds: list[int] | No
         "eval_seeds": eval_seeds,
         "tuning_seeds": tuning_seeds,
         "tuning": aggregate(tuning_scores)["groups"],
+        "detector_sources": detector_sources,
         "preexisting": {
             "total": len(baseline),
             "by_rule": dict(Counter(x["rule_id"] for x in baseline)),

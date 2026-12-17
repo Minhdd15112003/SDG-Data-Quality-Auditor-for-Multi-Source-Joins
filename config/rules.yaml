@@ -1,5 +1,7 @@
 # Ngưỡng và mức độ của bộ phát hiện. Mọi thay đổi phải tăng version.
-version: "1.0.0"
+# AI tự chọn rule_id trong danh mục và severity BLOCK/REVIEW/INFO; severities dưới đây
+# là mức mặc định cho bộ phát hiện dự phòng bằng quy tắc.
+version: "1.1.0"
 
 thresholds:
   # Chênh lệch tuyệt đối cho đơn vị phần trăm (điểm %).
@@ -28,8 +30,21 @@ severities:
   UNIT_SCALE_SUSPECT: BLOCK
   VALUE_DIFF: REVIEW
 
+# Nhóm lỗi dùng cho đánh giá và báo cáo; thêm loại cảnh báo mới thì khai báo tại đây.
+groups:
+  SCHEMA_COLUMN: schema
+  KEY_UNMAPPED: key
+  KEY_NAME_MISMATCH: key
+  KEY_FORMAT: format
+  KEY_DUPLICATE: duplicate
+  PERIOD_MISSING_ONE: period
+  PERIOD_GAP_BOTH: period
+  UNIT_DECLARED_MISMATCH: unit
+  UNIT_SCALE_SUSPECT: unit
+  VALUE_DIFF: unit
+
 descriptions:
-  SCHEMA_COLUMN: "Thiếu cột bắt buộc hoặc cột bị đổi tên nhưng chưa được người dùng xác nhận ánh xạ."
+  SCHEMA_COLUMN: "Thiếu cột được gán cho vai trò cần thiết hoặc cột đổi tên chưa được xác nhận ánh xạ."
   KEY_UNMAPPED: "Mã địa phương không ánh xạ được sang ISO3."
   KEY_NAME_MISMATCH: "Mã và tên địa phương chỉ hai nơi khác nhau."
   KEY_FORMAT: "Mã địa phương sai định dạng nhưng chuẩn hóa được (khoảng trắng, hoa thường, mất số 0 đầu)."

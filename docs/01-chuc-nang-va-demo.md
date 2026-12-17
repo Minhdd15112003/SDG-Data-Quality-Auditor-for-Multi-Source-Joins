@@ -9,21 +9,21 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 | Mã | Chức năng | Màn hình | Cài đặt chính |
 | --- | --- | --- | --- |
 | F1 | Nạp cặp mẫu có sẵn hoặc hai file CSV; chặn dữ liệu cá nhân; hiện số hàng, SHA-256 | 1. Nạp dữ liệu | `app.screen_load`, `load.load_sample_pair`, `load.scan_upload`, `privacy.scan_dataframe` |
-| F2 | Gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị, khoảng năm | 2. Ánh xạ cột và đơn vị | `app.screen_mapping`, `load.suggest_mapping`, `ai.suggest_mapping` |
+| F2 | Tự gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị (không bắt buộc cột cố định) | 2. Ánh xạ cột và đơn vị | `app.screen_mapping`, `app._auto_map_loaded`, `load.suggest_mapping`, `ai.suggest_mapping` |
 | F3 | Chuẩn hóa hai bảng về cùng schema, đổi M49/ISO2/ISO3 → ISO3, parse số/năm/chiều | nền | `load.frame_from_mapping`, `normalize.normalize_frame`, `keys.normalize_code` |
-| F4 | Phát hiện lỗi khóa: không ánh xạ, mã–tên lệch, sai định dạng, trùng khóa | 3. Kết quả | `rules.key_alerts`, `rules.duplicate_alerts`, `keys.iso3_from_name` |
-| F5 | Phát hiện lỗi kỳ: thiếu năm ở một nguồn, cả hai nguồn đều thiếu | 3. Kết quả | `rules.period_alerts` |
-| F6 | Phát hiện lỗi đơn vị: khai báo khác nhau, nghi sai bậc 10/100/1000, % ngoài 0–100 | 3. Kết quả | `rules.unit_alerts`, `rules.value_alerts` |
-| F7 | Phát hiện lệch giá trị vượt ngưỡng và lỗi schema/cột | 3. Kết quả | `rules.value_alerts`, `rules.schema_alerts` |
+| F4 | AI phát hiện lỗi từ dữ liệu thô, tự chọn `rule_id` + mức độ; kiểm tra và fallback toàn lần chạy | 3. Kết quả | `ai_detect.detect_with_ai`, `ai_detect._validate_alerts` |
+| F5 | Lỗi khóa: không ánh xạ, mã–tên lệch, sai định dạng, trùng khóa (AI hoặc quy tắc dự phòng) | 3. Kết quả | `rules.key_alerts`, `rules.duplicate_alerts`, `keys.iso3_from_name` |
+| F6 | Lỗi kỳ: thiếu năm ở một nguồn, cả hai nguồn đều thiếu | 3. Kết quả | `rules.period_alerts` |
+| F7 | Lỗi đơn vị/giá trị/schema: khai báo khác nhau, sai bậc, % ngoài 0–100, lệch lớn, thiếu cột | 3. Kết quả | `rules.unit_alerts`, `rules.value_alerts`, `rules.schema_alerts` |
 | F8 | Ghép ngoài, chống nhân dòng khi trùng khóa, gắn `quality_flag` + lý do, tính dòng mất nếu inner join | 3. Kết quả | `merge.outer_join`, `merge.deduplicate`, `rules.apply_quality_flags` |
-| F9 | Duyệt kết quả: lọc, xem hàng gốc hai nguồn, lý do đầy đủ do quy tắc sinh, bằng chứng, bảng xếp hạng, AI tùy chọn | 3. Kết quả | `app.screen_results`, `rules.explain_alert_rule` |
+| F9 | Duyệt kết quả: lọc, xem hàng gốc hai nguồn, lý do AI/quy tắc, bằng chứng, bảng xếp hạng, AI tùy chọn | 3. Kết quả | `app.screen_results`, `rules.explain_alert_rule` |
 | F10 | Danh sách cần duyệt: bắt buộc người duyệt; quyết định Xác nhận/Bỏ qua/Cần kiểm tra; xuất CSV | 4. Duyệt | `app.screen_review`, `privacy.safe_export`, `audit.log_event` |
-| F11 | Đánh giá Responsible AI: tiêm lỗi có đáp án, precision/recall, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit | 5. Đánh giá | `inject.inject_pair`, `evaluate.run_all`, `scripts/run_eval.py` |
-| F12 | Quản trị: snapshot + manifest, nhật ký append-only, cache AI có metadata, phiên bản quy tắc | nền + 5 | `scripts/fetch_data.py`, `audit.log_event`, `ai` cache, `config/rules.yaml` |
+| F11 | Đánh giá Responsible AI: tiêm lỗi có đáp án, precision/recall, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, nguồn phát hiện từng seed | 5. Đánh giá | `inject.inject_pair`, `evaluate.run_all`, `scripts/run_eval.py` |
+| F12 | Quản trị: snapshot + manifest, nhật ký append-only, cache AI, quyết định AI theo seed, phiên bản quy tắc | nền + 5 | `scripts/fetch_data.py`, `audit.log_event`, `ai` cache, `reports/ai_decisions/`, `config/rules.yaml` |
 
 Mỗi cảnh báo mang đủ: `alert_id, rule_id, severity, iso3, year, source_file, source_row,
-raw_rows, evidence, rule_version`. Giao diện hiển thị tên tiếng Việt (`labels_vi`), còn mã
-quy tắc vẫn giữ trong dữ liệu để truy vết.
+raw_rows, evidence, rule_version, decision_source`. Giao diện hiển thị tên tiếng Việt (`labels_vi`),
+còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
 
 ## 2. Từng chức năng làm gì
 
@@ -32,19 +32,31 @@ quy tắc vẫn giữ trong dữ liệu để truy vết.
 - Hai chế độ: chọn `pair1`/`pair2` (đọc CSV trong `data/raw/` kèm manifest) hoặc tải hai file CSV.
 - File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người **trước khi** parse.
   Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.
-- Giới hạn 20 MB (`rules.yaml → max_file_mb`), từ chối file rỗng hoặc encoding lạ.
+- Giới hạn 20 MB (`rules.yaml → max_file_mb`), từ chối file rỗng hoặc encoding lạ. CSV luôn có hàng
+  tiêu đề; header lạ vẫn nạp bình thường, không bắt buộc cột cố định.
+- Ngay sau khi nạp, hệ thống tự gợi ý ánh xạ: cặp mẫu dùng từ đồng nghĩa + kiểu mã trong meta;
+  file tải lên gọi AI với header + tối đa 5 dòng mẫu. Nếu AI lỗi/không có key thì giữ gợi ý mặc
+  định (có thể rỗng) để người dùng sửa tay ở màn 2, không chặn nạp.
 - Hiển thị số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối chiếu với manifest.
+- Ghi chú rõ: ánh xạ gửi header + 5 dòng mẫu; phát hiện gửi dữ liệu đã ánh xạ tới AI, không có
+  checkbox đồng ý gửi AI riêng.
 
 ### F2 – Ánh xạ cột và đơn vị (màn 2)
 
-- Bảy vai trò: `entity_code, entity_name, year, value, indicator, dimensions, unit`;
-  ba vai trò bắt buộc: `entity_code, year, value`.
-- Gợi ý mặc định bằng danh sách từ đồng nghĩa (`src/load.py → SYNONYMS`), kể cả tên cột đổi
-  thành `gia_tri` vẫn nhận ra vai trò `value`.
-- Nút "Gợi ý ánh xạ bằng AI" chỉ điền gợi ý; cột gợi ý phải tồn tại trong file, người dùng vẫn
-  phải xác nhận bằng checkbox.
-- Chọn kiểu mã (`auto/m49/iso3/iso2`), đơn vị khai báo, khoảng năm so sánh.
-- Thiếu cột bắt buộc hoặc chưa xác nhận → `SCHEMA_COLUMN` (BLOCK) và chặn so sánh.
+- Bảy selectbox ánh xạ (khóa nội bộ `entity_code, entity_name, year, value, indicator,
+  dimensions, unit`), **không hiện nhãn vai trò** trên giao diện; mỗi dropdown chỉ hiện tên cột
+  thật trong file CSV (kể cả cặp mẫu: `geoAreaCode`, `countryiso3code`, `value`, …).
+- Gợi ý mặc định ban đầu do bước tự ánh xạ điền sẵn; từ đồng nghĩa vẫn nhận `gia_tri` là `value`.
+  Người dùng có thể sửa bất kỳ selectbox nào. Cặp mẫu giữ trống `indicator`/`dimensions` để dùng
+  chỉ tiêu chung của cặp và khóa ghép không lệch.
+- Nút "Gợi ý ánh xạ bằng AI" gọi lại AI và điền gợi ý; cột gợi ý phải tồn tại trong file. Nút này
+  không thay thế checkbox xác nhận ánh xạ của người dùng.
+- Chọn kiểu mã do AI/mặc định gợi ý (`auto/m49/iso3/iso2`), đơn vị khai báo. Kiểm tra chạy trên
+  toàn bộ năm có trong file, không lọc theo khoảng năm.
+- Thiếu vai trò cốt lõi vẫn chạy được: hệ thống sinh `SCHEMA_COLUMN` (mức bảng/cột,
+  `iso3=None, year=None`) thay vì chặn upload. Chưa tích xác nhận ánh xạ thì nút chạy bị khóa.
+- Không có checkbox đồng ý gửi dữ liệu cho AI; giao diện nêu rõ dữ liệu đã ánh xạ được gửi tới
+  AI khi bấm chạy.
 
 ### F3 – Chuẩn hóa
 
@@ -55,7 +67,23 @@ quy tắc vẫn giữ trong dữ liệu để truy vết.
   sẽ thành `iso3 = None` và bị loại khỏi phép ghép.
 - Khóa ghép: `(iso3, year, indicator, dimensions)`.
 
-### F4–F7 – Bộ quy tắc (10 quy tắc, `config/rules.yaml` v1.0.0)
+### F4–F7 – Phát hiện: AI quyết định, quy tắc dự phòng (10 quy tắc, `config/rules.yaml` v1.1.0)
+
+- `ai_detect.detect_with_ai` chia dữ liệu đã ánh xạ (giữ nguyên giá trị gốc) thành lô theo địa
+  phương (tối đa 10 địa phương / ~300 dòng mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh),
+  gửi kèm danh mục quy tắc + ngưỡng + bảng tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô.
+- AI trả về danh sách cảnh báo tự chọn `rule_id` trong danh mục cấu hình và mức độ
+  `BLOCK/REVIEW/INFO`. Mỗi cảnh báo chỉ gồm các trường AI phải quyết định: `rule_id`, `severity`,
+  `side` (cho cảnh báo mức bảng), `rows`, `reason` — `iso3`/`year`/`source_file` do hệ thống tự dựng
+  từ `rows` và `schema_issues`. Hệ thống kiểm tra schema JSON nghiêm ngặt, `rule_id` thuộc danh mục,
+  mức độ hợp lệ, `rows` trỏ đúng `source_row` và `side` của lô. Mức độ AI chọn điều khiển `quality_flag`, chặn
+  so sánh và loại khỏi bảng xếp hạng.
+- Nếu thiếu key, API lỗi/timeout/429/JSON hỏng/cắt cụt, hoặc **bất kỳ** cảnh báo nào không hợp lệ
+  (kể cả ở lô sau) thì toàn bộ lần chạy dùng bộ quy tắc dự phòng, gắn `decision_source =
+  rule_fallback` và lý do trong `ai_meta.reason`; không trộn cảnh báo AI với quy tắc.
+- Bản thân bộ quy tắc dự phòng vẫn giữ 10 quy tắc dưới đây; AI và quy tắc dùng chung danh mục này.
+- Quyết định AI của lần đánh giá được lưu theo hash lô tại `reports/ai_decisions/` để chạy lại cho
+  cùng cảnh báo/chỉ số.
 
 | Tên hiển thị | Mã | Mức | Nhóm đánh giá |
 | --- | --- | --- | --- |
@@ -83,14 +111,16 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
 
 ### F9 – Xem kết quả (màn 3)
 
-- Thẻ tổng quan: số cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join,
-  cảnh báo nếu so sánh giá trị đang bị chặn.
-- Bảng cảnh báo có cột **Loại lỗi** (tên tiếng Việt) và **Lý do** rút gọn.
-- Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" do `explain_alert_rule` sinh
-  từ chính `evidence`; bên phải là số liệu hai nguồn; below là hàng gốc hai nguồn cạnh nhau;
-  bằng chứng và ngưỡng nằm trong expander.
+- Thẻ tổng quan: nguồn phát hiện (AI kèm model/prompt/lô hoặc quy tắc dự phòng kèm lý do), số
+  cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join, cảnh báo nếu so sánh đang
+  bị chặn.
+- Bảng cảnh báo có cột **Loại lỗi** (tên tiếng Việt), **Nguồn** (`AI` / `quy tắc dự phòng`) và
+  **Lý do** rút gọn.
+- Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" lấy từ `explain_alert_rule`; nếu
+  cảnh báo do AI thì dùng `evidence.ai_reason`, nếu dự phòng thì sinh từ bằng chứng; bên phải là
+  số liệu hai nguồn; dưới là hàng gốc hai nguồn cạnh nhau; bằng chứng và ngưỡng trong expander.
 - Nút AI chỉ viết lại thành đoạn văn dài hơn, không cần để hiểu lý do.
-- Bảng xếp hạng loại `BLOCK`/`MISSING`, expander "Lý do các địa phương bị loại".
+- Bảng xếp hạng loại `BLOCK`/`MISSING` (gồm cả mức `BLOCK` do AI chọn), expander lý do bị loại.
 
 ### F10 – Duyệt (màn 4)
 
@@ -103,9 +133,11 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
 ### F11 – Đánh giá Responsible AI (màn 5)
 
 - Nút chạy `evaluate.run_all()`: tiêm lỗi seed 1–3 (hiệu chỉnh) và seed 101–105 (đánh giá),
-  chấm điểm, ghi `reports/rai_report.md`, `reports/metrics.json`.
+  chấm điểm bằng cùng bộ phát hiện AI/quy tắc dự phòng, ghi `reports/rai_report.md`,
+  `reports/metrics.json`; báo cáo có bảng nguồn phát hiện theo từng lần chạy (model, prompt,
+  live/cache/recorded, lý do fallback) và không bịa chỉ số.
 - Bảng: precision/recall theo nhóm, công bằng top/bottom, 7 ca chống chịu, 3 ca riêng tư,
-  an toàn 223/223, giải thích 178/178, audit append-only.
+  an toàn, giải thích, audit append-only.
 - Chi tiết cách đo ở `docs/04-responsible-ai.md`.
 
 ### F12 – Quản trị
@@ -114,7 +146,8 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
   danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.
 - `data/audit.sqlite3`: bảng chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
 - Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.
-- `rules.yaml` có `version`; đổi ngưỡng phải tăng version.
+- `data/ai_decisions/` khi chạy UI; `reports/ai_decisions/` lưu quyết định AI theo seed/chunk cho
+  đánh giá tái lập được. `rules.yaml` có `version`; đổi ngưỡng/mức/nhóm phải tăng version.
 
 ## 3. Đoạn demo ứng với chức năng nào
 
@@ -125,7 +158,7 @@ Câu mô tả demo:
 
 | Phần của câu | Chức năng | Thao tác trên giao diện | Kết quả thấy được |
 | --- | --- | --- | --- |
-| "Tải hai bảng CSV" | F1, F2, F3 | Màn 1 chọn `pair2` → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 xác nhận ánh xạ | 4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT |
+| "Tải hai bảng CSV" | F1, F2, F3 | Màn 1 chọn `pair2` → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận | 4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn |
 | "phát hiện lỗi khi ghép" | F4–F8 | Màn 2 bấm "Chạy kiểm tra chất lượng" | 64 cảnh báo: 12 BLOCK, 52 REVIEW; 1.905 khóa ghép được; 506 dòng mất nếu inner join |
 | "hiện hàng gốc" | F9 | Màn 3 chọn một cảnh báo | Bảng hàng gốc hai nguồn cạnh nhau, kèm `source_file` + `source_row` |
 | "loại lỗi" | F9 (nhãn từ F12) | Bảng cảnh báo và tiêu đề chi tiết | Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc |
@@ -194,16 +227,17 @@ sequenceDiagram
     actor U as Người dùng
     participant S1 as Màn 1
     participant S2 as Màn 2
-    participant R as rules.detect_all
+    participant R as ai_detect.detect_with_ai
     participant S3 as Màn 3
     participant S4 as Màn 4
     U->>S1: chọn pair2 / tải 2 CSV
     S1->>S1: quét PII, tính SHA
-    S1-->>U: số hàng, SHA, riêng tư ĐẠT
-    U->>S2: xác nhận ánh xạ + đơn vị + khoảng năm
-    S2->>R: detect_all(A, B, rules)
-    R-->>S2: alerts, merged, stats
-    S2-->>U: 64 cảnh báo, so sánh bị chặn do đơn vị
+    S1->>S1: tự gợi ý ánh xạ (AI hoặc từ đồng nghĩa)
+    S1-->>U: số hàng, SHA, riêng tư ĐẠT, ánh xạ ban đầu
+    U->>S2: kiểm tra/sửa ánh xạ + đơn vị, tích xác nhận
+    S2->>R: detect_with_ai(A, B, rules, raw A/B)
+    R-->>S2: alerts (AI hoặc rule_fallback), merged, stats
+    S2-->>U: cảnh báo, nguồn phát hiện, so sánh bị chặn do đơn vị
     U->>S3: lọc, mở cảnh báo
     S3-->>U: lý do, hướng xử lý, 2 hàng gốc
     U->>S4: nhập người duyệt, chọn quyết định
@@ -223,5 +257,5 @@ python -m pytest -q
 python scripts/run_eval.py
 ```
 
-Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 28 passed; báo cáo ghi 6 nhóm lỗi,
-công bằng top/bottom, 223/223 an toàn, 178/178 giải thích.
+Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 50 passed; báo cáo ghi 6 nhóm lỗi,
+công bằng top/bottom, an toàn 223/223, giải thích 178/178 và nguồn phát hiện theo từng seed.

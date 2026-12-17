@@ -141,21 +141,22 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
     S1 --> MODE{Chọn cách nạp}
     MODE -->|Cặp mẫu| PAIR[Chọn pair1 hoặc pair2]
     MODE -->|Tải hai CSV| UP[Chọn file A và B]
-    PAIR --> LOADED[Hiện số hàng, SHA-256, quét riêng tư]
+    PAIR --> LOADED[Hiện số hàng, SHA-256, quét riêng tư, tự ánh xạ]
     UP --> PII{File có PII?}
     PII -->|Có| REJECT[Từ chối, báo cột bị chặn]
     REJECT --> S1
-    PII -->|Không| LOADED
+    PII -->|Không| AUTOMAP[Tự gợi ý ánh xạ bằng AI; lỗi thì giữ mặc định]
+    AUTOMAP --> LOADED
     LOADED --> S2[2. Ánh xạ cột và đơn vị]
-    S2 --> SUG{Ánh xạ tự động đủ?}
-    SUG -->|Chưa| AIBTN[Gợi ý bằng AI hoặc sửa tay]
-    SUG -->|Đủ| CONFIRM
-    AIBTN --> CONFIRM[Chọn vai trò cột, kiểu mã, đơn vị, khoảng năm]
-    CONFIRM --> CHECK{Tích xác nhận và đủ 3 vai trò bắt buộc?}
-    CHECK -->|Không| WARN[Chặn chạy, báo thiếu ánh xạ hoặc năm sai]
-    WARN --> S2
-    CHECK -->|Có| DETECT[Chạy detect_all]
+    S2 --> SUG{Người dùng sửa ánh xạ tay?}
+    SUG -->|Có| EDIT[Sửa selectbox / gọi gợi ý AI lại] --> CONFIRM
+    SUG -->|Không| CONFIRM[Chọn kiểu mã, đơn vị và tích xác nhận]
+    CONFIRM --> CHECK{Đã tích xác nhận?}
+    CHECK -->|Không| WARN[Chặn chạy, nút bị khóa] --> S2
+    CHECK -->|Có| DETECT[ai_detect.detect_with_ai; thiếu vai trò cột vẫn chạy + SCHEMA_COLUMN]
+    DETECT -->|AI lỗi hoặc cảnh báo sai| FALLBACK[rules.detect_all toàn lần, decision_source=rule_fallback]
     DETECT --> S3[3. Kết quả]
+    FALLBACK --> S3
     S3 --> EMPTY{Không có cảnh báo?}
     EMPTY -->|Đúng| DONE1[Thông báo sạch]
     EMPTY -->|Có| FILTER[Lọc theo loại lỗi / mức / ISO3 / năm]
@@ -188,7 +189,9 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
 <li>Cặp mẫu: selectbox <code>pair1</code> / <code>pair2</code>, caption mô tả cặp, nút <code>Nạp cặp mẫu</code>.</li>
 <li>Tải file: hai <code>file_uploader</code> (<code>file_a</code>, <code>file_b</code>), nút <code>Nạp hai file</code>.</li>
 <li>Sau khi nạp: 4 thẻ (số hàng A, số hàng B, SHA-256 A, SHA-256 B), dòng kiểm tra riêng tư,
-  ghi chú giới hạn 20 MB và dữ liệu gửi AI.</li>
+  ghi chú giới hạn 20 MB và dữ liệu gửi AI (ánh xạ: header + 5 dòng mẫu; phát hiện: dữ liệu đã
+  ánh xạ, không có checkbox đồng ý gửi AI riêng). Hệ thống tự gợi ý ánh xạ ngay: cặp mẫu dùng từ
+  đồng nghĩa; file tải lên gọi AI, lỗi thì giữ mặc định để sửa tay.</li>
 </ul>
 <p>Nhánh lỗi:</p>
 <table>
@@ -221,44 +224,52 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
 </tr>
 </tbody>
 </table>
-<p>Khi nạp thành công: đặt <code>session_state.data</code>, xóa <code>mapping</code>, <code>result</code>, <code>normalized</code>,
-ghi audit <code>load_sample</code> hoặc <code>load_upload</code>.</p>
+<p>Khi nạp thành công: đặt <code>session_state.data</code>, xóa state ánh xạ cũ (<code>map_*</code>, <code>scheme_*</code>, <code>unit_*</code>,
+<code>pending_map_*</code>, <code>ai_note_*</code>) và <code>mapping</code>, <code>result</code>, <code>normalized</code>, <code>raw</code>, rồi chạy
+<code>_auto_map_loaded</code> (ghi <code>pending_map_*</code>, <code>ai_note_*</code>, <code>mapping</code>); ghi audit <code>load_sample</code> hoặc
+<code>load_upload</code>. Cặp mẫu dùng <code>load_sample_pair(..., mapped=False)</code> để giữ header CSV gốc.</p>
 <h3 id="man-2-anh-xa-cot-va-on-vi">Màn 2 – Ánh xạ cột và đơn vị</h3>
 <p>Thành phần:</p>
 <ul>
-<li>Hai cột nguồn A/B, mỗi bên 7 selectbox vai trò. Ba vai trò bắt buộc có dấu <code>*</code>:
-  <code>entity_code</code>, <code>year</code>, <code>value</code>.</li>
-<li>Selectbox kiểu mã: <code>auto</code>, <code>m49</code>, <code>iso3</code>, <code>iso2</code>.</li>
+<li>Hai cột nguồn A/B, mỗi bên 7 selectbox đã được điền sẵn từ bước tự ánh xạ. Nhãn vai trò bị ẩn;
+  trong mỗi dropdown chỉ có tên cột thật của file CSV (với cặp mẫu là <code>geoAreaCode</code>,
+  <code>countryiso3code</code>, <code>value</code>, …). Các khóa vai trò vẫn được dùng trong code. Thiếu ô cốt lõi không
+  bắt buộc để chạy; hệ thống vẫn sinh <code>SCHEMA_COLUMN</code> mức bảng/cột.</li>
+<li>Selectbox kiểu mã: <code>auto</code>, <code>m49</code>, <code>iso3</code>, <code>iso2</code> (giá trị ban đầu do AI/mặc định gợi ý).</li>
 <li>Ô đơn vị khai báo (mặc định lấy từ meta cặp mẫu; file tải lên mặc định <code>UNIT_UNKNOWN</code>).</li>
-<li>Nút <code>Gợi ý ánh xạ bằng AI (A)</code> / <code>(B)</code> — chỉ điền gợi ý, hiện caption nguồn/model/prompt.</li>
-<li>Hai ô năm "Từ năm" / "Đến năm".</li>
-<li>Checkbox xác nhận ánh xạ; nút <code>Chạy kiểm tra chất lượng</code> bị khóa khi chưa tích.</li>
+<li>Nút <code>Gợi ý ánh xạ bằng AI (A)</code> / <code>(B)</code> — gọi lại AI và điền gợi ý, hiện caption nguồn/model/prompt.</li>
+<li>Checkbox xác nhận ánh xạ; nút <code>Chạy kiểm tra chất lượng</code> bị khóa khi chưa tích. Không có checkbox
+  đồng ý gửi dữ liệu cho AI.</li>
+<li>Dòng thông báo: dữ liệu đã ánh xạ sẽ được gửi tới AI để phát hiện lỗi khi bấm chạy.</li>
 </ul>
 <p>Ràng buộc:</p>
 <ul>
-<li>Thiếu vai trò bắt buộc → báo lỗi, không chạy.</li>
-<li>Năm bắt đầu &gt; năm kết thúc → báo lỗi, không chạy.</li>
-<li>Thiếu cột/ chưa xác nhận vẫn có thể tạo <code>SCHEMA_COLUMN</code> (BLOCK) ở màn 3 nếu người dùng
-  xác nhận nhưng ánh xạ không hợp lệ.</li>
+<li>Thiếu vai trò cốt lõi không chặn chạy; chỉ cảnh báo ở màn 2 và sinh <code>SCHEMA_COLUMN</code> (mức bảng/cột).</li>
+<li>Chưa tích xác nhận → nút chạy bị khóa.</li>
+<li>Gợi ý ánh xạ thất bại/AI lỗi → giữ giá trị mặc định hoặc rỗng để người dùng sửa tay.</li>
 </ul>
-<p>Sau khi chạy: đặt <code>result</code>, <code>normalized</code>, <code>year_start</code>, <code>year_end</code>; ghi audit <code>detect</code>
-kèm <code>rules_version</code>, số cảnh báo, phân bố mức độ.</p>
+<p>Sau khi chạy: đặt <code>result</code>, <code>normalized</code>, <code>raw</code> (hai bảng đã ánh xạ giữ giá trị gốc);
+ghi audit <code>detect</code> kèm <code>rules_version</code>, số cảnh báo, phân bố mức độ,
+<code>detector_source</code>, <code>ai_meta</code>, số cảnh báo ánh xạ.</p>
 <h3 id="man-3-ket-qua">Màn 3 – Kết quả</h3>
 <p>Thành phần:</p>
 <ul>
+<li>Banner nguồn phát hiện: AI (model, prompt, số lô, live/cache/recorded) hoặc quy tắc dự phòng
+  kèm lý do; khẳng định không trộn hai nguồn trong một lần chạy.</li>
 <li>5 thẻ: Cảnh báo, BLOCK, REVIEW, Ghép được (cả hai), Mất khi inner join.</li>
 <li>Banner vàng nếu <code>comparison_blocked</code>: "So sánh giá trị đang bị chặn: 17.6.1".</li>
 <li>Bộ lọc: Loại lỗi (tên tiếng Việt), Mức độ, ISO3, Năm.</li>
 <li>Bảng cảnh báo: <code>alert_id</code>, Loại lỗi, <code>severity</code>, <code>iso3</code>, <code>year</code>, <code>source_file</code>,
-  <code>source_row</code>, Lý do.</li>
+  <code>source_row</code>, Nguồn, Lý do.</li>
 <li>Chi tiết cảnh báo:</li>
 <li>tiêu đề: tên loại lỗi • mức • "địa phương X, năm Y";</li>
-<li>"Vì sao cảnh báo này?" (do quy tắc sinh), "Hướng xử lý";</li>
+<li>caption ghi <code>alert_id</code>, mã quy tắc, phiên bản quy tắc, nguồn quyết định (<code>AI</code> hoặc <code>quy tắc dự phòng</code>);</li>
+<li>"Vì sao cảnh báo này?" (với cảnh báo AI dùng <code>evidence.ai_reason</code>), "Hướng xử lý";</li>
 <li>expander bằng chứng + ngưỡng;</li>
 <li>bảng hàng gốc hai nguồn cạnh nhau;</li>
 <li>nút AI tùy chọn (không bắt buộc để hiểu lý do);</li>
 <li>cột phải: số liệu hai nguồn, đơn vị, chênh lệch, <code>quality_flag</code>.</li>
-<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code>; expander lý do bị loại.</li>
+<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code> (gồm cả <code>BLOCK</code> do AI chọn); expander lý do bị loại.</li>
 </ul>
 <p>Nhánh trạng thái:</p>
 <table>
@@ -322,18 +333,22 @@ kèm <code>rules_version</code>, số cảnh báo, phân bố mức độ.</p>
 </tbody>
 </table>
 <p>Bản ghi duyệt: <code>alert_id, rule_id, severity, iso3, year, decision, reason, reviewer,
-reviewed_at</code> (UTC). CSV xuất chỉ giữ cột cho phép trong <code>privacy.REVIEW_EXPORT_COLUMNS</code>.</p>
+decision_source, reviewed_at</code> (UTC). CSV xuất chỉ giữ cột cho phép trong
+<code>privacy.REVIEW_EXPORT_COLUMNS</code>.</p>
 <h3 id="man-5-anh-gia">Màn 5 – Đánh giá</h3>
 <p>Thành phần:</p>
 <ul>
-<li>Nút <code>Chạy bộ tiêm lỗi và tính chỉ số</code> (chạy 1–2 phút).</li>
+<li>Nút <code>Chạy bộ tiêm lỗi và tính chỉ số</code> (lần đầu có gọi AI có thể mất vài phút; có quyết định đã
+  lưu thì tái lập nhanh).</li>
 <li>Nếu chưa chạy trong phiên: đọc <code>reports/metrics.json</code> có sẵn.</li>
+<li>Bảng nguồn quyết định phát hiện theo từng lần chạy (baseline, seed hiệu chỉnh 1–3, seed đánh
+  giá 101–105): nguồn, model, prompt, số lô, live/cache/đã lưu, lý do fallback.</li>
 <li>Bảng precision/recall theo nhóm; công bằng top/bottom; chống chịu; riêng tư;
   an toàn; giải thích; audit; phần hạn chế; expander nhật ký kiểm toán.</li>
 </ul>
-<p>Luồng nền khi bấm nút: <code>evaluate.run_all()</code> → tiêm lỗi seed 1–3 và 101–105 → chấm điểm →
-ghi <code>reports/rai_report.md</code>, <code>reports/metrics.json</code>, <code>reports/preexisting_alerts_sample.csv</code>
-→ ghi audit <code>evaluation</code>.</p>
+<p>Luồng nền khi bấm nút: <code>evaluate.run_all()</code> → tiêm lỗi seed 1–3 và 101–105 → <code>detect_with_ai</code>
+(lưu quyết định vào <code>reports/ai_decisions/</code>) → chấm điểm → ghi <code>reports/rai_report.md</code>,
+<code>reports/metrics.json</code>, <code>reports/preexisting_alerts_sample.csv</code> → ghi audit <code>evaluation</code>.</p>
 <h3 id="man-6-tai-lieu">Màn 6 – Tài liệu</h3>
 <p>Không tham gia nghiệp vụ. Nhúng bản web tĩnh của 4 tài liệu và đề bài:</p>
 <ul>
@@ -375,19 +390,19 @@ ghi <code>reports/rai_report.md</code>, <code>reports/metrics.json</code>, <code
 <td>Hai bảng sau chuẩn hóa</td>
 </tr>
 <tr>
+<td><code>raw</code></td>
+<td>dict</td>
+<td>Hai bảng đã ánh xạ, giữ giá trị gốc + <code>source_row</code>, dùng cho AI và hiện hàng gốc</td>
+</tr>
+<tr>
 <td><code>result</code></td>
 <td>dict</td>
-<td><code>alerts</code>, <code>merged</code>, <code>stats</code>, <code>rules_version</code></td>
+<td><code>alerts</code>, <code>merged</code>, <code>stats</code>, <code>rules_version</code>, <code>detector_source</code>, <code>ai_meta</code></td>
 </tr>
 <tr>
 <td><code>reviews</code></td>
 <td>list</td>
 <td>Các quyết định duyệt trong phiên</td>
-</tr>
-<tr>
-<td><code>year_start</code>, <code>year_end</code></td>
-<td>int</td>
-<td>Khoảng năm đang áp dụng</td>
 </tr>
 <tr>
 <td><code>metrics</code></td>
@@ -416,13 +431,14 @@ ghi <code>reports/rai_report.md</code>, <code>reports/metrics.json</code>, <code
 </tr>
 </tbody>
 </table>
-<p>Gợi ý AI được ghi vào <code>pending_map_*</code> rồi <code>st.rerun()</code>; đầu màn 2 mới áp vào state của widget,
-vì Streamlit không cho sửa state của widget đã tạo trong cùng lượt chạy. Đây là chi tiết dễ gây
-lỗi <code>StreamlitWidgetAlreadyInstantiatedError</code> nếu sửa sai thứ tự.</p>
+<p>Tự ánh xạ khi nạp ghi gợi ý vào <code>pending_map_*</code>; đầu màn 2 (trước khi tạo widget) mới áp vào state
+của widget. Nút gợi ý AI thủ công cũng ghi <code>pending_map_*</code> rồi <code>st.rerun()</code>, vì Streamlit không cho
+sửa state của widget đã tạo trong cùng lượt chạy. Đây là chi tiết dễ gây lỗi
+<code>StreamlitWidgetAlreadyInstantiatedError</code> nếu sửa sai thứ tự.</p>
 <h2 id="5-ba-kich-ban-su-dung">5. Ba kịch bản sử dụng</h2>
 <h3 id="a-demo-chinh-hai-nguon-khac-on-vi-pair2">A. Demo chính: hai nguồn khác đơn vị (pair2)</h3>
 <ol>
-<li>Màn 1: chọn <code>pair2</code> → <code>Nạp cặp mẫu</code>.</li>
+<li>Màn 1: chọn <code>pair2</code> → <code>Nạp cặp mẫu</code> (ánh xạ được tự điền sẵn).</li>
 <li>Màn 2: kiểm tra đơn vị <code>PER_100_POP</code> vs <code>COUNT</code> → tích xác nhận → chạy.</li>
 <li>Màn 3: lọc "Đơn vị khai báo khác nhau" → xem lý do và hướng xử lý;
    mở một cảnh báo thiếu năm để xem hai hàng gốc.</li>
@@ -431,10 +447,12 @@ lỗi <code>StreamlitWidgetAlreadyInstantiatedError</code> nếu sửa sai thứ
 </ol>
 <h3 id="b-nguoi-dung-tai-file-cua-minh">B. Người dùng tải file của mình</h3>
 <ol>
-<li>Màn 1: tải hai CSV; nếu có cột email → bị từ chối ngay.</li>
+<li>Màn 1: tải hai CSV; nếu có cột email → bị từ chối ngay. Nạp xong AI tự gợi ý ánh xạ; nếu AI
+   lỗi/không có key, giữ mặc định/rỗng để sửa tay.</li>
 <li>Màn 2: kiểm tra gợi ý ánh xạ; nếu cột <code>value</code> đổi tên (<code>gia_tri</code>) vẫn được nhận;
    chọn đơn vị; xác nhận.</li>
-<li>Màn 3–4 như trên. Cảnh báo <code>SCHEMA_COLUMN</code> xuất hiện nếu cột bắt buộc chưa được xác nhận.</li>
+<li>Màn 3–4 như trên. Cảnh báo <code>SCHEMA_COLUMN</code> xuất hiện nếu thiếu vai trò cột cốt lõi (không chặn
+   chạy) hoặc cột đổi tên chưa xác nhận.</li>
 </ol>
 <h3 id="c-tai-lap-anh-gia-responsible-ai">C. Tái lập đánh giá Responsible AI</h3>
 <ol>
@@ -449,7 +467,8 @@ lỗi <code>StreamlitWidgetAlreadyInstantiatedError</code> nếu sửa sai thứ
 <li>Đăng nhập, phân quyền nhiều người, lịch sử duyệt xuyên phiên (audit có, nhưng chưa có UI
   đăng nhập).</li>
 <li>Tự động sửa dữ liệu, tự điền số thiếu, tự quyết định duyệt.</li>
-<li>Dự báo, mô hình học máy cho phát hiện lỗi.</li>
+<li>Dự báo, mô hình học máy truyền thống cho phát hiện lỗi (phát hiện do AI theo prompt hoặc quy tắc
+  dự phòng).</li>
 <li>Dữ liệu cấp tỉnh/thành (đã thiết kế để thay bảng mã, chưa kèm dữ liệu).</li>
 </ul>
 </article>

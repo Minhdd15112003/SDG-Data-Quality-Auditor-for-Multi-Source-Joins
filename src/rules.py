@@ -113,6 +113,14 @@ def explain_alert_rule(alert: dict, rules: dict) -> dict:
     rule = alert.get("rule_id")
     reasons: list[str] = []
     fix = ""
+    if e.get("ai_reason"):
+        reason = str(e["ai_reason"])
+        return {
+            "where": _where(alert),
+            "summary": reason,
+            "reasons": [reason],
+            "fix": "Đối chiếu các hàng gốc và quyết định duyệt thủ công; mức độ do AI đề xuất.",
+        }
 
     if rule == "SCHEMA_COLUMN":
         reasons.append(
@@ -242,7 +250,9 @@ def schema_alerts(schema_issues: list[dict] | None, rules: dict) -> list[dict]:
                     "role": role,
                     "suggested_column": issue.get("suggested_column"),
                     "confirmed": confirmed,
-                    "message": "Cột bắt buộc chưa được xác nhận ánh xạ.",
+                    "missing": bool(issue.get("missing", False)),
+                    "message": ("Thiếu cột được gán cho vai trò này." if issue.get("missing")
+                                else "Cột bắt buộc chưa được xác nhận ánh xạ."),
                 },
                 rule_version=version,
             ))
@@ -340,13 +350,9 @@ def key_alerts(df: pd.DataFrame, rules: dict) -> list[dict]:
     return alerts
 
 
-def _entity_years(df: pd.DataFrame, year_start: int | None, year_end: int | None) -> dict:
+def _entity_years(df: pd.DataFrame) -> dict:
     work = joinable(df)
     work = work[work["value"].notna()]
-    if year_start is not None:
-        work = work[work["year"] >= year_start]
-    if year_end is not None:
-        work = work[work["year"] <= year_end]
     result: dict[tuple, dict[int, pd.Series]] = {}
     for _, row in work.sort_values("source_row").iterrows():
         key = (row["iso3"], row["indicator"], row["dimensions"])
@@ -354,12 +360,11 @@ def _entity_years(df: pd.DataFrame, year_start: int | None, year_end: int | None
     return result
 
 
-def period_alerts(a: pd.DataFrame, b: pd.DataFrame, rules: dict,
-                  year_start: int | None, year_end: int | None) -> list[dict]:
+def period_alerts(a: pd.DataFrame, b: pd.DataFrame, rules: dict) -> list[dict]:
     alerts: list[dict] = []
     version = rules["version"]
-    years_a = _entity_years(a, year_start, year_end)
-    years_b = _entity_years(b, year_start, year_end)
+    years_a = _entity_years(a)
+    years_b = _entity_years(b)
     both_entities = set(years_a) & set(years_b)
     for entity in sorted(both_entities, key=str):
         iso3, indicator, dimensions = entity
@@ -575,8 +580,6 @@ def detect_all(
     b: pd.DataFrame,
     rules: dict,
     *,
-    year_start: int | None = None,
-    year_end: int | None = None,
     mapping_confirmed: bool = True,
     schema_issues: list[dict] | None = None,
 ) -> dict:
@@ -584,23 +587,15 @@ def detect_all(
     alerts: list[dict] = []
     alerts += schema_alerts(schema_issues, rules)
 
-    work_a, work_b = a.copy(), b.copy()
-    if year_start is not None:
-        work_a = work_a[work_a["year"].isna() | (work_a["year"] >= year_start)]
-        work_b = work_b[work_b["year"].isna() | (work_b["year"] >= year_start)]
-    if year_end is not None:
-        work_a = work_a[work_a["year"].isna() | (work_a["year"] <= year_end)]
-        work_b = work_b[work_b["year"].isna() | (work_b["year"] <= year_end)]
-
-    alerts += key_alerts(work_a, rules)
-    alerts += key_alerts(work_b, rules)
-    alerts += duplicate_alerts(work_a, rules)
-    alerts += duplicate_alerts(work_b, rules)
-    alerts += period_alerts(work_a, work_b, rules, year_start, year_end)
-    unit_list, blocked = unit_alerts(work_a, work_b, rules)
+    alerts += key_alerts(a, rules)
+    alerts += key_alerts(b, rules)
+    alerts += duplicate_alerts(a, rules)
+    alerts += duplicate_alerts(b, rules)
+    alerts += period_alerts(a, b, rules)
+    unit_list, blocked = unit_alerts(a, b, rules)
     alerts += unit_list
 
-    merged, stats = outer_join(work_a, work_b)
+    merged, stats = outer_join(a, b)
     alerts += value_alerts(merged, rules, blocked)
     alerts = finalize_alerts(alerts, version)
     merged = apply_quality_flags(merged, alerts)

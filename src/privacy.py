@@ -19,7 +19,10 @@ EXPORT_COLUMNS = [
     "value_a", "value_b", "unit_a", "unit_b",
     "quality_flag", "source_file_a", "source_row_a", "source_file_b", "source_row_b",
 ]
-REVIEW_EXPORT_COLUMNS = ["alert_id", "rule_id", "severity", "iso3", "year", "decision", "reason", "reviewer", "reviewed_at"]
+REVIEW_EXPORT_COLUMNS = [
+    "alert_id", "rule_id", "severity", "iso3", "year", "decision", "reason",
+    "reviewer", "decision_source", "reviewed_at",
+]
 
 
 class PrivacyError(Exception):

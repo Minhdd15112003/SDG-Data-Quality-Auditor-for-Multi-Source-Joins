@@ -16,7 +16,14 @@ Toàn bộ số liệu lấy từ `reports/metrics.json` và `reports/rai_report
 | An toàn, tác động | Có gắn cờ địa phương thiếu số liệu trước so sánh? | Tỷ lệ địa phương thiếu thật được gắn cờ | `safety_metric` | 223/223 = 100% |
 | Giải thích | Cảnh báo có truy về hàng gốc? | Tỷ lệ cảnh báo mức dòng có `source_file` + `source_row` | `explainability_metric`, `rules.explain_alert_rule` | 178/178 = 100%, 1 cảnh báo mức bảng |
 | Riêng tư | Có lộ dữ liệu cá nhân? | 3 ca quét/chặn/xuất an toàn | `privacy_suite`, `privacy.py` | 3/3 ĐẠT |
-| Trách nhiệm, minh bạch | Có lưu phiên bản, người duyệt? | Manifest SHA + audit append-only + bản ghi duyệt | `manifest.json`, `audit.py`, màn 4 | Audit 2 sự kiện, sửa bị chặn |
+| Trách nhiệm, minh bạch | Có lưu phiên bản, người duyệt, nguồn phát hiện? | Manifest SHA + audit append-only + bản ghi duyệt + `detector_sources` theo seed | `manifest.json`, `audit.py`, màn 4, `reports/ai_decisions/` | Audit 2 sự kiện, sửa bị chặn |
+
+> **Lưu ý về lần chạy thật hiện tại:** file `reports/metrics.json` ghi nguồn phát hiện của baseline
+> và toàn bộ seed là `rule_fallback` (model `qwen4-35b-a3b-free`, prompt `2.0`, lý do
+> `Lỗi AI (InternalServerError)` — dịch vụ AI trả 504 khi xử lý lô baseline ~45 KB). Đúng thiết
+> kế, toàn bộ lần đánh giá dùng chung bộ quy tắc dự phòng, không trộn cảnh báo AI; bảng nguồn ở mục
+> 1 của `reports/rai_report.md` ghi rõ từng lần chạy. Các test dùng mock chứng minh nhánh AI thật sự
+> điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, và tái lập từ quyết định đã lưu.
 
 ## 1. Hợp lệ, tin cậy — precision và recall
 
@@ -26,8 +33,12 @@ Toàn bộ số liệu lấy từ `reports/metrics.json` và `reports/rai_report
 2. Với mỗi seed, `inject_pair` tạo bản sao lỗi: 12 kiểu lỗi, 6 lỗi/kiểu, chỉ tiêm vào khóa
    nằm trong khoảng năm đánh giá và có giá trị ở cả hai nguồn (để đo đúng ô so sánh được).
 3. Ghi hai CSV lỗi + `ground_truth.csv` (nhóm lỗi, kiểu lỗi, iso3, năm, file, dòng, giá trị cũ/mới).
-4. Nạp lại CSV lỗi như người dùng thật (dùng gợi ý ánh xạ), chạy `detect_all`. Bộ phát hiện
-   **không** đọc ground truth.
+4. Nạp lại CSV lỗi như người dùng thật (dùng gợi ý ánh xạ), chạy `ai_detect.detect_with_ai` với
+   hai bảng đã ánh xạ giữ giá trị gốc. AI tự chọn `rule_id` + mức độ; nếu thiếu key/lỗi/không
+   hợp lệ thì cả lần chạy dùng `rules.detect_all` dự phòng. Bộ phát hiện **không** đọc ground truth.
+   Quyết định AI lưu tại `reports/ai_decisions/seed_{seed}.json` theo hash lô (payload + rules +
+   model + prompt); chạy lại dùng quyết định đã lưu nên cùng seed cho cùng cảnh báo/chỉ số. Nếu
+   baseline fallback thì mọi seed fallback đồng bộ.
 5. Ghép cảnh báo với đáp án: cùng `error_group` + cùng `iso3`/`year` (riêng lỗi khóa có fallback
    theo tên địa phương/năm; lỗi schema theo tên file; trùng khóa theo file + iso3 + year).
 6. Cảnh báo có sẵn trên dữ liệu sạch (baseline) bị loại khỏi TP/FP và báo cáo riêng.
@@ -38,9 +49,12 @@ Toàn bộ số liệu lấy từ `reports/metrics.json` và `reports/rai_report
 - **FN**: đáp án không được ghép.
 - **FP**: cảnh báo không ghép đáp án nào **và** không trùng chữ ký `(rule_id, iso3, year)` với baseline.
 - Precision = TP/(TP+FP), Recall = TP/(TP+FN), F1 = trung bình điều hòa.
-- Chỉ số tổng là **trung bình trên 5 seed** 101–105; seed 1–3 chỉ dùng hiệu chỉnh, không báo cáo.
+- Chỉ số tổng là **trung bình trên 5 seed** 101–105; seed 1–3 dùng hiệu chỉnh (báo cáo kèm
+  trong mục 1 của báo cáo).
+- Nhóm lỗi lấy động từ `groups` trong `config/rules.yaml`, không dựa vào bảng hard-code; thêm mã
+  mới vào config là bộ đánh giá nhận được.
 
-### Kết quả thật (seed 101–105)
+### Kết quả thật (seed 101–105, lần chạy này dùng bộ quy tắc dự phòng)
 
 | Nhóm | Kiểu lỗi tiêm | TP | FP | FN | Precision | Recall |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -117,11 +131,14 @@ Hai lớp:
 1. **Máy kiểm tra**: `explainability_metric` đếm cảnh báo mức dòng có `source_file` + `source_row`
    trỏ tới hàng gốc; cảnh báo mức bảng/cột đếm riêng. Kết quả **178/178** cảnh báo mức dòng
    truy được, 1 cảnh báo mức bảng.
-2. **Người đọc**: `rules.explain_alert_rule` sinh "Vì sao" + "Hướng xử lý" từ `evidence` và
-   ngưỡng, hiển thị sẵn ở màn 3. AI chỉ viết lại thành đoạn văn dài hơn, không phải nguồn lý do.
+2. **Người đọc**: `rules.explain_alert_rule` trả "Vì sao" + "Hướng xử lý": với cảnh báo AI dùng
+   `evidence.ai_reason` do AI viết; với cảnh báo dự phòng sinh từ `evidence` và ngưỡng. Màn 3 hiển
+   thị sẵn, kèm caption nguồn quyết định (`AI` / `quy tắc dự phòng`). Nút AI chỉ viết lại thành
+   đoạn văn dài hơn, không phải nguồn lý do.
 
-Mỗi cảnh báo có `rule_id`, `rule_version`, `severity`, vị trí địa phương/năm, và `raw_rows`
-để mở hai hàng gốc cạnh nhau.
+Mỗi cảnh báo có `rule_id`, `rule_version` (v1.1.0), `severity`, `decision_source`, vị trí địa
+phương/năm, và `raw_rows` để mở hai hàng gốc cạnh nhau. Cảnh báo AI còn giữ model + phiên bản prompt
+trong `evidence`.
 
 ## 6. Riêng tư
 
@@ -135,20 +152,26 @@ Mỗi cảnh báo có `rule_id`, `rule_version`, `severity`, vị trí địa ph
 
 Thêm ở tầng thiết kế:
 
-- Dữ liệu gửi AI: tối đa tên cột + 3 dòng mẫu (gợi ý ánh xạ) hoặc `evidence` cảnh báo
-  (giải thích); không gửi toàn bảng.
-- AI không có quyền tạo/xóa cảnh báo, sửa dữ liệu hay duyệt.
-- Cache AI lưu theo hash đầu vào, không lưu thêm dữ liệu thô ngoài payload đã gửi.
+- Dữ liệu gửi AI: tên cột + tối đa 5 dòng mẫu (tự động ánh xạ khi nạp file tải lên); dữ liệu đã
+  ánh xạ giữ giá trị gốc theo lô địa phương (phát hiện); bằng chứng cảnh báo (giải thích). File bị
+  từ chối PII trước khi gọi AI. Không có checkbox đồng ý gửi AI nhưng giao diện ghi rõ dữ liệu đã
+  ánh xạ được gửi tới AI khi bấm chạy.
+- AI không được sửa/xóa dữ liệu hay duyệt; mọi cảnh báo AI đều được kiểm tra schema, `rule_id`,
+  mức độ và hàng gốc; `iso3`/`year`/`source_file` do hệ thống tự dựng từ hàng tham chiếu nên AI
+  không thể bịa; sai một cảnh báo là cả lần chạy fallback.
+- Cache/quyết định AI lưu theo hash đầu vào/payload kèm model, prompt version; không lưu thêm dữ
+  liệu thô ngoài payload đã gửi.
 
 ## 7. Trách nhiệm, minh bạch
 
 | Bằng chứng | Nội dung | Nơi lưu |
 | --- | --- | --- |
 | Phiên bản nguồn | URL, tham số, `fetched_at`, SHA-256, số hàng, số địa phương, danh sách năm, mã bị loại | `data/raw/manifest.json` |
-| Phiên bản quy tắc | `version: 1.0.0`, ngưỡng, mức độ, nhãn | `config/rules.yaml`, gắn vào từng cảnh báo |
-| Người duyệt | Tên, quyết định, lý do, thời điểm UTC | `session_state.reviews` + `review_queue.csv` + audit |
+| Phiên bản quy tắc | `version: 1.1.0`, ngưỡng, mức độ, nhóm, nhãn | `config/rules.yaml`, gắn vào từng cảnh báo |
+| Người duyệt | Tên, quyết định, lý do, `decision_source`, thời điểm UTC | `session_state.reviews` + `review_queue.csv` + audit |
 | Nhật ký | `load_sample`, `load_upload`, `detect`, `review`, `ai_explain`, `evaluation` | `data/audit.sqlite3`, chỉ ghi thêm, trigger chặn `UPDATE`/`DELETE` |
-| AI | Nguồn (`ai`/`fallback`/`cache`), model, thời điểm, phiên bản prompt | cache + caption trên giao diện |
+| AI | Nguồn phát hiện (`ai`/`rule_fallback`), mapping (`ai`/`fallback`/`cache`), model, phiên bản prompt, số lô live/cache/recorded, lý do fallback | `ai_meta` trong kết quả, `reports/metrics.json → detector_sources`, caption giao diện |
+| Tái lập đánh giá | Quyết định AI theo hash lô cho baseline + seed 1–3, 101–105 | `reports/ai_decisions/*.json` (chỉ ghi `complete` khi cả lần chạy hợp lệ) |
 
 `audit_suite()` tạo DB tạm, ghi sự kiện rồi thử `UPDATE`; kết quả hiện tại: 2 sự kiện,
 sửa bị chặn (`IntegrityError`), `ok = true`.
@@ -168,7 +191,7 @@ python -m pytest -q
 
 Thứ tự đọc `reports/rai_report.md`:
 
-1. Mục 1: dữ liệu, phương pháp, cảnh báo có sẵn.
+1. Mục 1: dữ liệu, phương pháp, bảng nguồn phát hiện từng lần chạy, cảnh báo có sẵn.
 2. Mục 2: precision/recall theo nhóm + chi tiết kiểu lỗi.
 3. Mục 3: công bằng top/bottom kèm khoảng tin cậy.
 4. Mục 4–6: chống chịu, riêng tư, an toàn.
@@ -189,3 +212,10 @@ chúng là lỗi thật của nguồn, không phải do bộ phát hiện.
 - Cảnh báo có sẵn 41 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.
 - Chưa có dữ liệu cấp tỉnh/thành; mới thiết kế để thay bảng mã.
 - Chưa đánh giá tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.
+- Lần chạy đánh giá thật hiện tại dùng `rule_fallback` vì model/key được cấp (`qwen4-35b-a3b-free`)
+  bị dịch vụ AI trả 504 với lô baseline ~45 KB; nhánh AI được kiểm chứng bằng test mock (điều
+  khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái lập từ quyết định đã lưu). Khi API
+  xử lý kịp lô, chạy lại `scripts/run_eval.py` sẽ ghi quyết định AI vào `reports/ai_decisions/` và
+  báo cáo tự cập nhật nguồn `ai`.
+- Khi một lần chạy AI lỗi giữa chừng, quyết định các lô trước được lưu nhưng file đánh dấu
+  `complete: false` và không dùng để tái lập; cả lần chạy đó fallback, không trộn.

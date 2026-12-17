@@ -128,9 +128,9 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 </tr>
 <tr>
 <td>F2</td>
-<td>Gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị, khoảng năm</td>
+<td>Tự gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị (không bắt buộc cột cố định)</td>
 <td>2. Ánh xạ cột và đơn vị</td>
-<td><code>app.screen_mapping</code>, <code>load.suggest_mapping</code>, <code>ai.suggest_mapping</code></td>
+<td><code>app.screen_mapping</code>, <code>app._auto_map_loaded</code>, <code>load.suggest_mapping</code>, <code>ai.suggest_mapping</code></td>
 </tr>
 <tr>
 <td>F3</td>
@@ -140,27 +140,27 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 </tr>
 <tr>
 <td>F4</td>
-<td>Phát hiện lỗi khóa: không ánh xạ, mã–tên lệch, sai định dạng, trùng khóa</td>
+<td>AI phát hiện lỗi từ dữ liệu thô, tự chọn <code>rule_id</code> + mức độ; kiểm tra và fallback toàn lần chạy</td>
+<td>3. Kết quả</td>
+<td><code>ai_detect.detect_with_ai</code>, <code>ai_detect._validate_alerts</code></td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Lỗi khóa: không ánh xạ, mã–tên lệch, sai định dạng, trùng khóa (AI hoặc quy tắc dự phòng)</td>
 <td>3. Kết quả</td>
 <td><code>rules.key_alerts</code>, <code>rules.duplicate_alerts</code>, <code>keys.iso3_from_name</code></td>
 </tr>
 <tr>
-<td>F5</td>
-<td>Phát hiện lỗi kỳ: thiếu năm ở một nguồn, cả hai nguồn đều thiếu</td>
+<td>F6</td>
+<td>Lỗi kỳ: thiếu năm ở một nguồn, cả hai nguồn đều thiếu</td>
 <td>3. Kết quả</td>
 <td><code>rules.period_alerts</code></td>
 </tr>
 <tr>
-<td>F6</td>
-<td>Phát hiện lỗi đơn vị: khai báo khác nhau, nghi sai bậc 10/100/1000, % ngoài 0–100</td>
-<td>3. Kết quả</td>
-<td><code>rules.unit_alerts</code>, <code>rules.value_alerts</code></td>
-</tr>
-<tr>
 <td>F7</td>
-<td>Phát hiện lệch giá trị vượt ngưỡng và lỗi schema/cột</td>
+<td>Lỗi đơn vị/giá trị/schema: khai báo khác nhau, sai bậc, % ngoài 0–100, lệch lớn, thiếu cột</td>
 <td>3. Kết quả</td>
-<td><code>rules.value_alerts</code>, <code>rules.schema_alerts</code></td>
+<td><code>rules.unit_alerts</code>, <code>rules.value_alerts</code>, <code>rules.schema_alerts</code></td>
 </tr>
 <tr>
 <td>F8</td>
@@ -170,7 +170,7 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 </tr>
 <tr>
 <td>F9</td>
-<td>Duyệt kết quả: lọc, xem hàng gốc hai nguồn, lý do đầy đủ do quy tắc sinh, bằng chứng, bảng xếp hạng, AI tùy chọn</td>
+<td>Duyệt kết quả: lọc, xem hàng gốc hai nguồn, lý do AI/quy tắc, bằng chứng, bảng xếp hạng, AI tùy chọn</td>
 <td>3. Kết quả</td>
 <td><code>app.screen_results</code>, <code>rules.explain_alert_rule</code></td>
 </tr>
@@ -182,40 +182,52 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 </tr>
 <tr>
 <td>F11</td>
-<td>Đánh giá Responsible AI: tiêm lỗi có đáp án, precision/recall, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit</td>
+<td>Đánh giá Responsible AI: tiêm lỗi có đáp án, precision/recall, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, nguồn phát hiện từng seed</td>
 <td>5. Đánh giá</td>
 <td><code>inject.inject_pair</code>, <code>evaluate.run_all</code>, <code>scripts/run_eval.py</code></td>
 </tr>
 <tr>
 <td>F12</td>
-<td>Quản trị: snapshot + manifest, nhật ký append-only, cache AI có metadata, phiên bản quy tắc</td>
+<td>Quản trị: snapshot + manifest, nhật ký append-only, cache AI, quyết định AI theo seed, phiên bản quy tắc</td>
 <td>nền + 5</td>
-<td><code>scripts/fetch_data.py</code>, <code>audit.log_event</code>, <code>ai</code> cache, <code>config/rules.yaml</code></td>
+<td><code>scripts/fetch_data.py</code>, <code>audit.log_event</code>, <code>ai</code> cache, <code>reports/ai_decisions/</code>, <code>config/rules.yaml</code></td>
 </tr>
 </tbody>
 </table>
 <p>Mỗi cảnh báo mang đủ: <code>alert_id, rule_id, severity, iso3, year, source_file, source_row,
-raw_rows, evidence, rule_version</code>. Giao diện hiển thị tên tiếng Việt (<code>labels_vi</code>), còn mã
-quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
+raw_rows, evidence, rule_version, decision_source</code>. Giao diện hiển thị tên tiếng Việt (<code>labels_vi</code>),
+còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <h2 id="2-tung-chuc-nang-lam-gi">2. Từng chức năng làm gì</h2>
 <h3 id="f1-nap-du-lieu-man-1">F1 – Nạp dữ liệu (màn 1)</h3>
 <ul>
 <li>Hai chế độ: chọn <code>pair1</code>/<code>pair2</code> (đọc CSV trong <code>data/raw/</code> kèm manifest) hoặc tải hai file CSV.</li>
 <li>File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người <strong>trước khi</strong> parse.
   Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.</li>
-<li>Giới hạn 20 MB (<code>rules.yaml → max_file_mb</code>), từ chối file rỗng hoặc encoding lạ.</li>
+<li>Giới hạn 20 MB (<code>rules.yaml → max_file_mb</code>), từ chối file rỗng hoặc encoding lạ. CSV luôn có hàng
+  tiêu đề; header lạ vẫn nạp bình thường, không bắt buộc cột cố định.</li>
+<li>Ngay sau khi nạp, hệ thống tự gợi ý ánh xạ: cặp mẫu dùng từ đồng nghĩa + kiểu mã trong meta;
+  file tải lên gọi AI với header + tối đa 5 dòng mẫu. Nếu AI lỗi/không có key thì giữ gợi ý mặc
+  định (có thể rỗng) để người dùng sửa tay ở màn 2, không chặn nạp.</li>
 <li>Hiển thị số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối chiếu với manifest.</li>
+<li>Ghi chú rõ: ánh xạ gửi header + 5 dòng mẫu; phát hiện gửi dữ liệu đã ánh xạ tới AI, không có
+  checkbox đồng ý gửi AI riêng.</li>
 </ul>
 <h3 id="f2-anh-xa-cot-va-on-vi-man-2">F2 – Ánh xạ cột và đơn vị (màn 2)</h3>
 <ul>
-<li>Bảy vai trò: <code>entity_code, entity_name, year, value, indicator, dimensions, unit</code>;
-  ba vai trò bắt buộc: <code>entity_code, year, value</code>.</li>
-<li>Gợi ý mặc định bằng danh sách từ đồng nghĩa (<code>src/load.py → SYNONYMS</code>), kể cả tên cột đổi
-  thành <code>gia_tri</code> vẫn nhận ra vai trò <code>value</code>.</li>
-<li>Nút "Gợi ý ánh xạ bằng AI" chỉ điền gợi ý; cột gợi ý phải tồn tại trong file, người dùng vẫn
-  phải xác nhận bằng checkbox.</li>
-<li>Chọn kiểu mã (<code>auto/m49/iso3/iso2</code>), đơn vị khai báo, khoảng năm so sánh.</li>
-<li>Thiếu cột bắt buộc hoặc chưa xác nhận → <code>SCHEMA_COLUMN</code> (BLOCK) và chặn so sánh.</li>
+<li>Bảy selectbox ánh xạ (khóa nội bộ <code>entity_code, entity_name, year, value, indicator,
+  dimensions, unit</code>), <strong>không hiện nhãn vai trò</strong> trên giao diện; mỗi dropdown chỉ hiện tên cột
+  thật trong file CSV (kể cả cặp mẫu: <code>geoAreaCode</code>, <code>countryiso3code</code>, <code>value</code>, …).</li>
+<li>Gợi ý mặc định ban đầu do bước tự ánh xạ điền sẵn; từ đồng nghĩa vẫn nhận <code>gia_tri</code> là <code>value</code>.
+  Người dùng có thể sửa bất kỳ selectbox nào. Cặp mẫu giữ trống <code>indicator</code>/<code>dimensions</code> để dùng
+  chỉ tiêu chung của cặp và khóa ghép không lệch.</li>
+<li>Nút "Gợi ý ánh xạ bằng AI" gọi lại AI và điền gợi ý; cột gợi ý phải tồn tại trong file. Nút này
+  không thay thế checkbox xác nhận ánh xạ của người dùng.</li>
+<li>Chọn kiểu mã do AI/mặc định gợi ý (<code>auto/m49/iso3/iso2</code>), đơn vị khai báo. Kiểm tra chạy trên
+  toàn bộ năm có trong file, không lọc theo khoảng năm.</li>
+<li>Thiếu vai trò cốt lõi vẫn chạy được: hệ thống sinh <code>SCHEMA_COLUMN</code> (mức bảng/cột,
+  <code>iso3=None, year=None</code>) thay vì chặn upload. Chưa tích xác nhận ánh xạ thì nút chạy bị khóa.</li>
+<li>Không có checkbox đồng ý gửi dữ liệu cho AI; giao diện nêu rõ dữ liệu đã ánh xạ được gửi tới
+  AI khi bấm chạy.</li>
 </ul>
 <h3 id="f3-chuan-hoa">F3 – Chuẩn hóa</h3>
 <ul>
@@ -226,7 +238,24 @@ quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
   sẽ thành <code>iso3 = None</code> và bị loại khỏi phép ghép.</li>
 <li>Khóa ghép: <code>(iso3, year, indicator, dimensions)</code>.</li>
 </ul>
-<h3 id="f4f7-bo-quy-tac-10-quy-tac-configrulesyaml-v100">F4–F7 – Bộ quy tắc (10 quy tắc, <code>config/rules.yaml</code> v1.0.0)</h3>
+<h3 id="f4f7-phat-hien-ai-quyet-inh-quy-tac-du-phong-10-quy-tac-configrulesyaml-v110">F4–F7 – Phát hiện: AI quyết định, quy tắc dự phòng (10 quy tắc, <code>config/rules.yaml</code> v1.1.0)</h3>
+<ul>
+<li><code>ai_detect.detect_with_ai</code> chia dữ liệu đã ánh xạ (giữ nguyên giá trị gốc) thành lô theo địa
+  phương (tối đa 10 địa phương / ~300 dòng mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh),
+  gửi kèm danh mục quy tắc + ngưỡng + bảng tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô.</li>
+<li>AI trả về danh sách cảnh báo tự chọn <code>rule_id</code> trong danh mục cấu hình và mức độ
+  <code>BLOCK/REVIEW/INFO</code>. Mỗi cảnh báo chỉ gồm các trường AI phải quyết định: <code>rule_id</code>, <code>severity</code>,
+  <code>side</code> (cho cảnh báo mức bảng), <code>rows</code>, <code>reason</code> — <code>iso3</code>/<code>year</code>/<code>source_file</code> do hệ thống tự dựng
+  từ <code>rows</code> và <code>schema_issues</code>. Hệ thống kiểm tra schema JSON nghiêm ngặt, <code>rule_id</code> thuộc danh mục,
+  mức độ hợp lệ, <code>rows</code> trỏ đúng <code>source_row</code> và <code>side</code> của lô. Mức độ AI chọn điều khiển <code>quality_flag</code>, chặn
+  so sánh và loại khỏi bảng xếp hạng.</li>
+<li>Nếu thiếu key, API lỗi/timeout/429/JSON hỏng/cắt cụt, hoặc <strong>bất kỳ</strong> cảnh báo nào không hợp lệ
+  (kể cả ở lô sau) thì toàn bộ lần chạy dùng bộ quy tắc dự phòng, gắn <code>decision_source =
+  rule_fallback</code> và lý do trong <code>ai_meta.reason</code>; không trộn cảnh báo AI với quy tắc.</li>
+<li>Bản thân bộ quy tắc dự phòng vẫn giữ 10 quy tắc dưới đây; AI và quy tắc dùng chung danh mục này.</li>
+<li>Quyết định AI của lần đánh giá được lưu theo hash lô tại <code>reports/ai_decisions/</code> để chạy lại cho
+  cùng cảnh báo/chỉ số.</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -311,14 +340,16 @@ quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 </ul>
 <h3 id="f9-xem-ket-qua-man-3">F9 – Xem kết quả (màn 3)</h3>
 <ul>
-<li>Thẻ tổng quan: số cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join,
-  cảnh báo nếu so sánh giá trị đang bị chặn.</li>
-<li>Bảng cảnh báo có cột <strong>Loại lỗi</strong> (tên tiếng Việt) và <strong>Lý do</strong> rút gọn.</li>
-<li>Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" do <code>explain_alert_rule</code> sinh
-  từ chính <code>evidence</code>; bên phải là số liệu hai nguồn; below là hàng gốc hai nguồn cạnh nhau;
-  bằng chứng và ngưỡng nằm trong expander.</li>
+<li>Thẻ tổng quan: nguồn phát hiện (AI kèm model/prompt/lô hoặc quy tắc dự phòng kèm lý do), số
+  cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join, cảnh báo nếu so sánh đang
+  bị chặn.</li>
+<li>Bảng cảnh báo có cột <strong>Loại lỗi</strong> (tên tiếng Việt), <strong>Nguồn</strong> (<code>AI</code> / <code>quy tắc dự phòng</code>) và
+  <strong>Lý do</strong> rút gọn.</li>
+<li>Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" lấy từ <code>explain_alert_rule</code>; nếu
+  cảnh báo do AI thì dùng <code>evidence.ai_reason</code>, nếu dự phòng thì sinh từ bằng chứng; bên phải là
+  số liệu hai nguồn; dưới là hàng gốc hai nguồn cạnh nhau; bằng chứng và ngưỡng trong expander.</li>
 <li>Nút AI chỉ viết lại thành đoạn văn dài hơn, không cần để hiểu lý do.</li>
-<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code>, expander "Lý do các địa phương bị loại".</li>
+<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code> (gồm cả mức <code>BLOCK</code> do AI chọn), expander lý do bị loại.</li>
 </ul>
 <h3 id="f10-duyet-man-4">F10 – Duyệt (màn 4)</h3>
 <ul>
@@ -331,9 +362,11 @@ quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <h3 id="f11-anh-gia-responsible-ai-man-5">F11 – Đánh giá Responsible AI (màn 5)</h3>
 <ul>
 <li>Nút chạy <code>evaluate.run_all()</code>: tiêm lỗi seed 1–3 (hiệu chỉnh) và seed 101–105 (đánh giá),
-  chấm điểm, ghi <code>reports/rai_report.md</code>, <code>reports/metrics.json</code>.</li>
+  chấm điểm bằng cùng bộ phát hiện AI/quy tắc dự phòng, ghi <code>reports/rai_report.md</code>,
+  <code>reports/metrics.json</code>; báo cáo có bảng nguồn phát hiện theo từng lần chạy (model, prompt,
+  live/cache/recorded, lý do fallback) và không bịa chỉ số.</li>
 <li>Bảng: precision/recall theo nhóm, công bằng top/bottom, 7 ca chống chịu, 3 ca riêng tư,
-  an toàn 223/223, giải thích 178/178, audit append-only.</li>
+  an toàn, giải thích, audit append-only.</li>
 <li>Chi tiết cách đo ở <code>docs/04-responsible-ai.md</code>.</li>
 </ul>
 <h3 id="f12-quan-tri">F12 – Quản trị</h3>
@@ -342,7 +375,8 @@ quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
   danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.</li>
 <li><code>data/audit.sqlite3</code>: bảng chỉ ghi thêm; trigger chặn <code>UPDATE</code>/<code>DELETE</code>.</li>
 <li>Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.</li>
-<li><code>rules.yaml</code> có <code>version</code>; đổi ngưỡng phải tăng version.</li>
+<li><code>data/ai_decisions/</code> khi chạy UI; <code>reports/ai_decisions/</code> lưu quyết định AI theo seed/chunk cho
+  đánh giá tái lập được. <code>rules.yaml</code> có <code>version</code>; đổi ngưỡng/mức/nhóm phải tăng version.</li>
 </ul>
 <h2 id="3-oan-demo-ung-voi-chuc-nang-nao">3. Đoạn demo ứng với chức năng nào</h2>
 <p>Câu mô tả demo:</p>
@@ -363,8 +397,8 @@ Demo ca hai bảng dùng đơn vị khác nhau.</p>
 <tr>
 <td>"Tải hai bảng CSV"</td>
 <td>F1, F2, F3</td>
-<td>Màn 1 chọn <code>pair2</code> → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 xác nhận ánh xạ</td>
-<td>4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT</td>
+<td>Màn 1 chọn <code>pair2</code> → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận</td>
+<td>4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn</td>
 </tr>
 <tr>
 <td>"phát hiện lỗi khi ghép"</td>
@@ -470,16 +504,17 @@ cho mọi quốc gia; đây là khoảng trống thật, không phải lỗi gh�
     actor U as Người dùng
     participant S1 as Màn 1
     participant S2 as Màn 2
-    participant R as rules.detect_all
+    participant R as ai_detect.detect_with_ai
     participant S3 as Màn 3
     participant S4 as Màn 4
     U->>S1: chọn pair2 / tải 2 CSV
     S1->>S1: quét PII, tính SHA
-    S1-->>U: số hàng, SHA, riêng tư ĐẠT
-    U->>S2: xác nhận ánh xạ + đơn vị + khoảng năm
-    S2->>R: detect_all(A, B, rules)
-    R-->>S2: alerts, merged, stats
-    S2-->>U: 64 cảnh báo, so sánh bị chặn do đơn vị
+    S1->>S1: tự gợi ý ánh xạ (AI hoặc từ đồng nghĩa)
+    S1-->>U: số hàng, SHA, riêng tư ĐẠT, ánh xạ ban đầu
+    U->>S2: kiểm tra/sửa ánh xạ + đơn vị, tích xác nhận
+    S2->>R: detect_with_ai(A, B, rules, raw A/B)
+    R-->>S2: alerts (AI hoặc rule_fallback), merged, stats
+    S2-->>U: cảnh báo, nguồn phát hiện, so sánh bị chặn do đơn vị
     U->>S3: lọc, mở cảnh báo
     S3-->>U: lý do, hướng xử lý, 2 hàng gốc
     U->>S4: nhập người duyệt, chọn quyết định
@@ -495,8 +530,8 @@ python -m pytest -q
 # Sinh lại metrics + báo cáo Responsible AI
 python scripts/run_eval.py
 </code></pre>
-<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 28 passed; báo cáo ghi 6 nhóm lỗi,
-công bằng top/bottom, 223/223 an toàn, 178/178 giải thích.</p>
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 50 passed; báo cáo ghi 6 nhóm lỗi,
+công bằng top/bottom, an toàn 223/223, giải thích 178/178 và nguồn phát hiện theo từng seed.</p>
 </article>
 <div class="pager"><a href="index.html">← Tổng quan</a><a href="02-kien-truc.html">Kiến trúc →</a></div>
 <footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.

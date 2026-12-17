@@ -130,12 +130,12 @@
       "tp": 139,
       "fp": 21,
       "fn": 1,
-      "tn": 3965,
+      "tn": 9530,
       "n_gt": 140,
-      "n_keys": 4125,
+      "n_keys": 9690,
       "precision": 0.86875,
       "recall": 0.9928571428571429,
-      "fpr": 0.0052684395383843455,
+      "fpr": 0.0021987226468432623,
       "precision_ci": [
         0.807679992059104,
         0.9125278184114969
@@ -145,20 +145,20 @@
         0.9987380280358878
       ],
       "fpr_ci": [
-        0.003448515088007836,
-        0.008041063846654635
+        0.0014385925327095005,
+        0.0033591426803996306
       ]
     },
     "bottom": {
       "tp": 140,
       "fp": 20,
       "fn": 0,
-      "tn": 3139,
+      "tn": 7759,
       "n_gt": 140,
-      "n_keys": 3299,
+      "n_keys": 7919,
       "precision": 0.875,
       "recall": 1.0,
-      "fpr": 0.006331117442228553,
+      "fpr": 0.002571024553284484,
       "precision_ci": [
         0.8148086246017668,
         0.9176060979107085
@@ -168,12 +168,12 @@
         1.0
       ],
       "fpr_ci": [
-        0.004102187569664106,
-        0.0097592716953209
+        0.0016650008435412369,
+        0.003968108790862733
       ]
     }
   },
-  "rules_version": "1.0.0",
+  "rules_version": "1.1.0",
   "eval_seeds": [
     101,
     102,
@@ -266,12 +266,144 @@
       "recall_max": 1.0
     }
   },
+  "detector_sources": {
+    "baseline": {
+      "detector_source": "rule_fallback",
+      "ai_meta": {
+        "model": "qwen4-35b-a3b-free",
+        "prompt_version": "2.0",
+        "chunks": 27,
+        "live": 0,
+        "cache": 0,
+        "recorded": 0,
+        "rejected": 0,
+        "deduped": 0,
+        "reason": "Lỗi AI (InternalServerError)"
+      }
+    },
+    "tuning": {
+      "1": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      },
+      "2": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      },
+      "3": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      }
+    },
+    "eval": {
+      "101": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      },
+      "102": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      },
+      "103": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      },
+      "104": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      },
+      "105": {
+        "detector_source": "rule_fallback",
+        "ai_meta": {
+          "model": "qwen4-35b-a3b-free",
+          "prompt_version": "2.0",
+          "chunks": 28,
+          "live": 0,
+          "cache": 0,
+          "recorded": 0,
+          "rejected": 0,
+          "deduped": 0,
+          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+        }
+      }
+    }
+  },
   "preexisting": {
-    "total": 41,
+    "total": 3104,
     "by_rule": {
       "KEY_UNMAPPED": 11,
-      "PERIOD_GAP_BOTH": 26,
-      "PERIOD_MISSING_ONE": 2,
+      "PERIOD_GAP_BOTH": 104,
+      "PERIOD_MISSING_ONE": 2987,
       "VALUE_DIFF": 2
     }
   },
@@ -340,26 +472,26 @@
     "ok": true
   },
   "explainability": {
-    "row_level": 178,
-    "traceable": 178,
+    "row_level": 6304,
+    "traceable": 6304,
     "global": 1,
     "ratio": 1.0
   },
   "join_stats": {
-    "rows_a": 1922,
+    "rows_a": 5086,
     "rows_b": 2393,
-    "joinable_a": 1916,
+    "joinable_a": 5080,
     "joinable_b": 2376,
     "duplicates_removed_a": 12,
     "duplicates_removed_b": 12,
-    "outer_rows": 2398,
+    "outer_rows": 5562,
     "both": 1870,
-    "only_a": 34,
+    "only_a": 3198,
     "only_b": 494,
     "inner_rows": 1870,
-    "inner_loss_a": 46,
+    "inner_loss_a": 3210,
     "inner_loss_b": 506,
-    "inner_loss_total": 552,
+    "inner_loss_total": 3716,
     "unmapped_a": 6,
     "unmapped_b": 17,
     "invalid_a": 0,
@@ -368,10 +500,10 @@
     "blocked_indicators": [],
     "alerts_by_severity": {
       "BLOCK": 78,
-      "REVIEW": 54,
+      "REVIEW": 3117,
       "INFO": 6
     },
-    "alert_count": 138,
-    "rules_version": "1.0.0"
+    "alert_count": 3201,
+    "rules_version": "1.1.0"
   }
 }

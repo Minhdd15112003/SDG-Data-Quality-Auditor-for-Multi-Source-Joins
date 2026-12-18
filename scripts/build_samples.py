@@ -69,8 +69,9 @@ def build_samples() -> dict:
         selected = list(SAMPLE_COUNTRIES[pair_id])
         if len(set(selected)) != len(selected):
             raise ValueError(f"{pair_id}: mã quốc gia bị lặp")
+        wanted = set(selected)
         cap = ROW_CAPS[pair_id]
-        pair_info: dict = {"countries": selected, "max_rows_per_file": cap, "sides": {}}
+        pair_info: dict = {"countries": selected, "max_rows_per_file": cap}
         side_data: list[tuple[str, dict, list[dict], list[str]]] = []
         for side in ("a", "b"):
             spec = pair[side]
@@ -83,39 +84,34 @@ def build_samples() -> dict:
             missing = [iso for iso in selected if iso not in available]
             if missing:
                 raise ValueError(f"{pair_id}-{side}: không có quốc gia {missing}")
-            kept = [row for row in rows if _iso3(source, row) in set(selected)]
+            kept = [row for row in rows if _iso3(source, row) in wanted]
             if len(kept) > cap:
                 raise ValueError(f"{pair_id}-{side}: {len(kept)} dòng vượt trần {cap}")
             side_data.append((side, raw_info, kept, fieldnames))
 
-        sets = [
-            {_iso3(pair[side]["source"], row) for row in kept}
-            for side, _, kept, _ in side_data
-        ]
-        if sets[0] != sets[1] or not sets[0]:
-            raise ValueError(f"{pair_id}: hai nguồn không khớp tập quốc gia")
-
         for side, raw_info, kept, fieldnames in side_data:
             spec = pair[side]
+            source = spec["source"]
             filename = Path(raw_info["file"]).name
             out_path = SAMPLES_DIR / filename
             write_csv(out_path, fieldnames, kept)
-            key = f"{spec['source']}:{spec.get('series') or spec['indicator']}"
-            source = spec["source"]
-            info = dict(raw_info)
+            key = f"{source}:{spec.get('series') or spec['indicator']}"
             code_col = "geoAreaCode" if source == "un_sdg" else "countryiso3code"
-            info.update({
+            manifest["sources"][key] = {
+                "source": source,
+                "url": raw_info.get("url"),
+                "params": raw_info.get("params"),
+                "fetched_at": raw_info.get("fetched_at"),
                 "file": f"data/samples/{filename}",
                 "sha256": sha256_file(out_path),
                 "rows": len(kept),
                 "entities": len({row[code_col] for row in kept}),
                 "years": sorted({int(row["year"]) for row in kept}),
+                "unit": raw_info.get("unit"),
+                "pair": pair_id,
+                "side": side,
                 "sample_of": raw_info["file"],
-                "sample_countries": list(SAMPLE_COUNTRIES[pair_id]),
-            })
-            manifest["sources"][key] = info
-            pair_info["sides"][side] = {
-                "file": info["file"], "rows": info["rows"], "sha256": info["sha256"],
+                "sample_countries": selected,
             }
         manifest["pairs"][pair_id] = pair_info
 
@@ -132,10 +128,9 @@ def main() -> int:
         except (AttributeError, ValueError):
             pass
     manifest = build_samples()
-    for pair_id, info in manifest["pairs"].items():
-        sides = info["sides"]
-        print(f"[{pair_id}] {info['countries']}: "
-              f"A {sides['a']['rows']} dòng, B {sides['b']['rows']} dòng (trần {info['max_rows_per_file']}/file)")
+    for info in manifest["sources"].values():
+        print(f"[{info['pair']}-{info['side']}] {info['sample_countries']}: "
+              f"{info['file']} ({info['rows']} dòng)")
     print(f"Đã ghi {SAMPLES_MANIFEST_PATH.relative_to(ROOT)}")
     return 0
 

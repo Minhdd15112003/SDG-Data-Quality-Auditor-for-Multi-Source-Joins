@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -29,6 +30,7 @@ DECISIONS_DIR = ROOT / "reports" / "ai_decisions"
 CHUNK_ENTITY_COUNT = 10
 # Gửi tối đa ~20 dòng (A+B) mỗi lần gọi AI; một địa phương luôn nằm trọn trong một lô.
 CHUNK_MAX_ROWS = 20
+CHUNK_MAX_WORKERS = 4
 ROW_COLUMNS = [
     "source_row", "entity_code", "entity_name", "year",
     "value", "unit", "indicator", "dimensions",
@@ -69,18 +71,28 @@ class DecisionStore:
         entry = self.data["chunks"].get(key)
         return dict(entry) if isinstance(entry, dict) else None
 
-    def put(self, key: str, entry: dict) -> None:
-        self.data["chunks"][key] = entry
+    def put_many(self, entries: dict[str, dict]) -> None:
+        if not entries:
+            return
+        self.data["chunks"].update(entries)
         self.data["complete"] = False
         self._save()
+
+    def drop(self, keys: list[str]) -> None:
+        changed = False
+        for key in keys:
+            if self.data["chunks"].pop(key, None) is not None:
+                changed = True
+        if changed:
+            self.data["complete"] = False
+            self._save()
 
     def mark_complete(self) -> None:
         self.data["complete"] = True
         self._save()
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), encoding="utf-8")
+        ai._atomic_write_json(self.path, self.data)
 
 
 def _py(value: object) -> object:
@@ -338,30 +350,15 @@ def _dedupe_alerts(alerts: list[dict]) -> tuple[list[dict], int]:
 
 
 def _validate_alerts(raw_alerts: list[dict], rules: dict, *,
-                     a: pd.DataFrame, b: pd.DataFrame, raw_a: pd.DataFrame, raw_b: pd.DataFrame,
                      schema_issues: list[dict] | None, files: dict[str, str],
-                     allowed_rows: dict[str, set[int]] | None = None,
-                     norm_lookup: dict[str, dict[int, pd.Series]] | None = None,
-                     raw_lookup: dict[str, dict[int, pd.Series]] | None = None,
-                     indicators: list[str] | None = None) -> tuple[list[dict], int, int]:
+                     allowed_rows: dict[str, set[int]],
+                     norm_lookup: dict[str, dict[int, pd.Series]],
+                     raw_lookup: dict[str, dict[int, pd.Series]],
+                     indicators: list[str]) -> tuple[list[dict], int, int]:
     catalog = set((rules.get("descriptions") or {}).keys())
     severities = set(ai.ALLOWED_SEVERITIES)
     version = rules.get("version")
     model = ai.api_config()["model"]
-    if norm_lookup is None:
-        norm_lookup = {
-            "A": {int(row["source_row"]): row for _, row in a.iterrows()},
-            "B": {int(row["source_row"]): row for _, row in b.iterrows()},
-        }
-    if raw_lookup is None:
-        raw_lookup = {
-            "A": {int(row["source_row"]): row for _, row in raw_a.iterrows()},
-            "B": {int(row["source_row"]): row for _, row in raw_b.iterrows()},
-        }
-    if indicators is None:
-        indicators = sorted({
-            _text(v) for v in list(a.get("indicator", [])) + list(b.get("indicator", [])) if _text(v)
-        })
 
     validated: list[dict] = []
     rejected = 0
@@ -400,7 +397,7 @@ def _validate_alerts(raw_alerts: list[dict], rules: dict, *,
             if side not in raw_lookup or row_no not in raw_lookup[side] or row_no not in norm_lookup[side]:
                 valid_rows = False
                 break
-            if allowed_rows is not None and row_no not in allowed_rows.get(side, set()):
+            if row_no not in allowed_rows[side]:
                 valid_rows = False
                 break
             raw_row = raw_lookup[side][row_no]
@@ -568,80 +565,16 @@ def detect_with_ai(
         "deduped": 0,
     }
     fallback_reason: str | None = None
-    decisions: list[list[dict]] = []
+    store: DecisionStore | None = None
 
     if not use_ai:
         fallback_reason = disabled_reason or ("Không có API key" if not ai.available() else "AI bị tắt")
+    elif store_path is None and not ai.available():
+        fallback_reason = "Không có API key"
     else:
         store = DecisionStore(store_path) if store_path is not None else None
-        for chunk in chunks:
-            chunk_rows = len(chunk["A"]) + len(chunk["B"])
-            payload = _build_payload(
-                chunk, rules,
-                mapping_confirmed=mapping_confirmed, schema_issues=schema_issues, files=files,
-            )
-            key = _chunk_key(payload, rules, model)
-            cached_entry = store.get(key) if store is not None else None
-            origin = "recorded"
-            if cached_entry is None and store is None:
-                cache = ai._read_cache()
-                cache_entry = cache.get("detect:" + key)
-                if isinstance(cache_entry, dict):
-                    cached_entry = cache_entry
-                    origin = "cache"
-            if cached_entry is not None:
-                alerts_value = cached_entry.get("alerts")
-                if isinstance(alerts_value, list):
-                    decisions.append(alerts_value)
-                    meta[origin] += 1
-                    done_chunks += 1
-                    done_rows += chunk_rows
-                    report_progress()
-                    continue
-                fallback_reason = "Quyết định AI đã lưu không đúng schema"
-                break
-            if not ai.available():
-                fallback_reason = "Không có API key"
-                break
-            try:
-                result = ai._call(
-                    json.dumps(payload, ensure_ascii=False, default=str),
-                    SYSTEM_DETECT, "sdg_detection", _detect_schema(rules), timeout=90.0,
-                )
-                if not isinstance(result, dict) or not isinstance(result.get("alerts"), list):
-                    raise ValueError("root schema")
-            except Exception as exc:  # timeout, 429, JSON hỏng/cắt cụt đều fallback nguyên lần
-                fallback_reason = f"Lỗi AI ({type(exc).__name__})"
-                break
-            entry = {
-                "alerts": result["alerts"],
-                "meta": {
-                    "model": model,
-                    "prompt_version": ai.PROMPT_VERSION,
-                    "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-                },
-            }
-            meta["live"] += 1
-            decisions.append(entry["alerts"])
-            if store is not None:
-                store.put(key, entry)
-            else:
-                ai._write_cache("detect:" + key, entry)
-            done_chunks += 1
-            done_rows += chunk_rows
-            report_progress()
-
-    if fallback_reason is not None:
-        return _fallback_result(
-            a, b, rules,
-            mapping_confirmed=mapping_confirmed, schema_issues=schema_issues,
-            meta=meta, reason=fallback_reason,
-        )
-
-    validated: list[dict] = []
-    rejected = 0
-    duplicates = 0
-    try:
+        cache = ai._read_cache() if store is None else {}
+        detect_schema = _detect_schema(rules)
         norm_lookup = {
             "A": {int(row["source_row"]): row for _, row in a.iterrows()},
             "B": {int(row["source_row"]): row for _, row in b.iterrows()},
@@ -653,38 +586,172 @@ def detect_with_ai(
         indicators = sorted({
             _text(v) for v in list(a.get("indicator", [])) + list(b.get("indicator", [])) if _text(v)
         })
-        for chunk, chunk_alerts in zip(chunks, decisions):
-            allowed = {
-                "A": {int(row[0]) for row in chunk["A"]},
-                "B": {int(row[0]) for row in chunk["B"]},
-            }
-            chunk_valid, chunk_rejected, chunk_dup = _validate_alerts(
-                chunk_alerts, rules, a=a, b=b, raw_a=raw_a, raw_b=raw_b,
-                schema_issues=schema_issues, files=files, allowed_rows=allowed,
-                norm_lookup=norm_lookup, raw_lookup=raw_lookup, indicators=indicators,
+        tasks: list[dict] = []
+        for chunk in chunks:
+            payload = _build_payload(
+                chunk, rules,
+                mapping_confirmed=mapping_confirmed, schema_issues=schema_issues, files=files,
             )
-            validated.extend(chunk_valid)
-            rejected += chunk_rejected
-            duplicates += chunk_dup
-    except Exception as exc:  # noqa: BLE001 - mọi lỗi kiểm tra đều fallback nguyên lần
+            key = _chunk_key(payload, rules, model)
+            origin = "live"
+            entry = None
+            if store is not None:
+                entry = store.get(key)
+                if entry is not None:
+                    origin = "recorded"
+            else:
+                cached_entry = cache.get("detect:" + key)
+                if isinstance(cached_entry, dict):
+                    entry, origin = cached_entry, "cache"
+            tasks.append({
+                "key": key,
+                "origin": origin,
+                "entry": entry,
+                "payload": payload,
+                "rows": len(chunk["A"]) + len(chunk["B"]),
+                "allowed_rows": {
+                    "A": {int(row[0]) for row in chunk["A"]},
+                    "B": {int(row[0]) for row in chunk["B"]},
+                },
+            })
+
+        def run_chunk(item: dict) -> dict:
+            origin = item["origin"]
+            rows = item["rows"]
+
+            def validate(alerts_value: list[dict]):
+                return _validate_alerts(
+                    alerts_value, rules, schema_issues=schema_issues, files=files,
+                    allowed_rows=item["allowed_rows"], norm_lookup=norm_lookup,
+                    raw_lookup=raw_lookup, indicators=indicators,
+                )
+
+            if origin == "live":
+                if not ai.available():
+                    return {"status": "error", "reason": "Không có API key", "rows": rows}
+                try:
+                    result = ai._call(
+                        json.dumps(item["payload"], ensure_ascii=False, default=str),
+                        SYSTEM_DETECT, "sdg_detection", detect_schema, timeout=90.0,
+                    )
+                    if not isinstance(result, dict) or not isinstance(result.get("alerts"), list):
+                        raise ValueError("root schema")
+                except Exception as exc:  # timeout, 429, JSON hỏng/cắt cụt đều fallback nguyên lần
+                    return {
+                        "status": "error", "origin": origin, "key": item["key"],
+                        "reason": f"Lỗi AI ({type(exc).__name__})", "rows": rows,
+                    }
+                entry = {
+                    "alerts": result["alerts"],
+                    "meta": {
+                        "model": model,
+                        "prompt_version": ai.PROMPT_VERSION,
+                        "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+                    },
+                }
+            else:
+                entry = item["entry"]
+                if not isinstance(entry.get("alerts"), list):
+                    return {
+                        "status": "bad_store", "origin": origin, "key": item["key"],
+                        "reason": "Quyết định AI đã lưu không đúng schema", "rows": rows,
+                    }
+            try:
+                validated_chunk, rejected, duplicates_found = validate(entry["alerts"])
+            except Exception as exc:  # noqa: BLE001 - mọi lỗi kiểm tra đều fallback nguyên lần
+                return {
+                    "status": "error", "origin": origin, "key": item["key"],
+                    "reason": f"Lỗi kiểm tra quyết định AI ({type(exc).__name__})", "rows": rows,
+                }
+            return {
+                "status": "ok" if rejected == 0 else "rejected",
+                "origin": origin, "key": item["key"], "rows": rows,
+                "validated": validated_chunk if rejected == 0 else [],
+                "dup": duplicates_found, "rejected": rejected,
+                "entry": entry if origin == "live" and rejected == 0 else None,
+            }
+
+        results_per_chunk: list[list[dict]] = [[] for _ in tasks]
+        dup_per_chunk = [0] * len(tasks)
+        live_updates: dict[str, dict] = {}
+        cache_bad: list[str] = []
+        store_bad: list[str] = []
+        rejected_total = 0
+        failure_reason: str | None = None
+
+        def cache_bad_key(res: dict) -> str:
+            return "detect:" + res["key"] if res.get("origin") == "cache" else res["key"]
+
+        def handle_result(index: int, res: dict) -> bool:
+            nonlocal done_chunks, done_rows, rejected_total, failure_reason
+            status = res["status"]
+            origin = res.get("origin")
+            if status == "error":
+                failure_reason = res["reason"]
+                return False
+            if status == "bad_store":
+                (cache_bad if origin == "cache" else store_bad).append(cache_bad_key(res))
+                failure_reason = res["reason"]
+                return False
+            meta[origin] += 1
+            done_chunks += 1
+            done_rows += res["rows"]
+            report_progress()
+            if status == "rejected":
+                if origin == "cache":
+                    cache_bad.append(cache_bad_key(res))
+                elif origin == "recorded":
+                    store_bad.append(res["key"])
+                rejected_total = res["rejected"]
+                failure_reason = f"AI trả về {rejected_total} cảnh báo không hợp lệ"
+                return False
+            results_per_chunk[index] = res["validated"]
+            dup_per_chunk[index] = res["dup"]
+            if res.get("entry") is not None:
+                store_key = res["key"] if store is not None else "detect:" + res["key"]
+                live_updates[store_key] = res["entry"]
+            return True
+
+        if tasks and CHUNK_MAX_WORKERS > 1:
+            pool = ThreadPoolExecutor(max_workers=min(CHUNK_MAX_WORKERS, len(tasks)))
+            try:
+                futures = {pool.submit(run_chunk, item): i for i, item in enumerate(tasks)}
+                for future in as_completed(futures):
+                    if not handle_result(futures[future], future.result()):
+                        break
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+        else:
+            for index, item in enumerate(tasks):
+                if not handle_result(index, run_chunk(item)):
+                    break
+
+        if store is not None:
+            store.drop(store_bad)
+            store.put_many(live_updates)
+        else:
+            ai._delete_cache_keys(cache_bad)
+            ai._update_cache(live_updates)
+        if failure_reason is not None:
+            fallback_reason = failure_reason
+            if rejected_total:
+                meta["rejected"] = rejected_total
+        else:
+            validated = [alert for chunk in results_per_chunk for alert in chunk]
+            duplicates = sum(dup_per_chunk)
+            if store is not None:
+                store.mark_complete()
+
+    if fallback_reason is not None:
         return _fallback_result(
             a, b, rules,
             mapping_confirmed=mapping_confirmed, schema_issues=schema_issues,
-            meta=meta, reason=f"Lỗi kiểm tra quyết định AI ({type(exc).__name__})",
-        )
-    if rejected > 0:
-        return _fallback_result(
-            a, b, rules,
-            mapping_confirmed=mapping_confirmed, schema_issues=schema_issues,
-            meta={**meta, "rejected": rejected},
-            reason=f"AI trả về {rejected} cảnh báo không hợp lệ",
+            meta=meta, reason=fallback_reason,
         )
 
     alerts, extra_duplicates = _dedupe_alerts(validated)
     meta["rejected"] = 0
     meta["deduped"] = duplicates + extra_duplicates
-    if store_path is not None:
-        DecisionStore(store_path).mark_complete()
 
     merged, stats = outer_join(a, b)
     alerts = finalize_alerts(alerts, rules["version"])

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +23,7 @@ CACHE_PATH = ROOT / "data" / "ai_cache.json"
 PROMPT_VERSION = "2.0"
 ALLOWED_SEVERITIES = ("BLOCK", "REVIEW", "INFO")
 ALLOWED_CODE_SCHEMES = ("auto", "m49", "iso3", "iso2")
+_CACHE_LOCK = threading.RLock()
 
 SYSTEM_MAPPING = (
     "Bạn là trợ lý ánh xạ cột dữ liệu. Chỉ gợi ý cột cho các vai trò được yêu cầu, "
@@ -86,20 +88,50 @@ def _cache_key(kind: str, payload: dict) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _read_cache() -> dict:
-    if not CACHE_PATH.exists():
-        return {}
+def _atomic_write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
-        return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return {}
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _read_cache() -> dict:
+    with _CACHE_LOCK:
+        if not CACHE_PATH.exists():
+            return {}
+        try:
+            return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            return {}
+
+
+def _update_cache(entries: dict[str, dict]) -> None:
+    if not entries:
+        return
+    with _CACHE_LOCK:
+        cache = _read_cache()
+        cache.update(entries)
+        _atomic_write_json(CACHE_PATH, cache)
+
+
+def _delete_cache_keys(keys: list[str]) -> None:
+    if not keys:
+        return
+    with _CACHE_LOCK:
+        cache = _read_cache()
+        changed = False
+        for key in keys:
+            if cache.pop(key, None) is not None:
+                changed = True
+        if changed:
+            _atomic_write_json(CACHE_PATH, cache)
 
 
 def _write_cache(key: str, entry: dict) -> None:
-    cache = _read_cache()
-    cache[key] = entry
-    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    _update_cache({key: entry})
 
 
 def _call(payload_text: str, system: str, schema_name: str, schema: dict,

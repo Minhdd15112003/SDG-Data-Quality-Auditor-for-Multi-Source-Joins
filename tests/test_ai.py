@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from src import ai, evaluate
+from src import ai, ai_detect, evaluate
 from src.ai_detect import _build_chunks, detect_with_ai
 from src.evaluate import clean_pair, run_seed
 from src.load import scan_upload
@@ -246,6 +247,78 @@ def test_no_key_falls_back_for_detection(monkeypatch, tmp_path) -> None:
     assert result["ai_meta"]["reason"] == "Không có API key"
 
 
+def test_invalid_live_ai_response_is_not_cached(monkeypatch, tmp_path) -> None:
+    _enable_ai(monkeypatch, tmp_path)
+    raw_a, a = _frames([{"value_raw": "10"}], "A")
+    raw_b, b = _frames([{"value_raw": "20"}], "B")
+    calls = 0
+
+    def bad_call(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return {"alerts": [_alert(rule_id="RULE_KHONG_CO")]}
+
+    monkeypatch.setattr(ai, "_call", bad_call)
+    bad = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert bad["detector_source"] == "rule_fallback"
+    assert calls == 1
+    assert not ai.CACHE_PATH.exists() or not json.loads(
+        ai.CACHE_PATH.read_text(encoding="utf-8"))
+
+    def good_call(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return {"alerts": []}
+
+    monkeypatch.setattr(ai, "_call", good_call)
+    good = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert good["detector_source"] == "ai"
+    assert calls == 2
+    cached = json.loads(ai.CACHE_PATH.read_text(encoding="utf-8"))
+    assert len(cached) == 1 and next(iter(cached)).startswith("detect:")
+
+
+def test_invalid_cached_ai_decision_is_dropped_not_sticky(monkeypatch, tmp_path) -> None:
+    _enable_ai(monkeypatch, tmp_path)
+    raw_a, a = _frames([{"value_raw": "10"}], "A")
+    raw_b, b = _frames([{"value_raw": "20"}], "B")
+    monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: {"alerts": []})
+    first = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert first["detector_source"] == "ai"
+    cache = json.loads(ai.CACHE_PATH.read_text(encoding="utf-8"))
+    key = next(iter(cache))
+    assert key.startswith("detect:")
+    cache[key]["alerts"] = [_alert(rule_id="RULE_KHONG_CO")]
+    ai.CACHE_PATH.write_text(json.dumps(cache), encoding="utf-8")
+
+    monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: (_ for _ in ()).throw(
+        AssertionError("cache lỗi thì không gọi AI")))
+    second = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert second["detector_source"] == "rule_fallback"
+    assert key not in json.loads(ai.CACHE_PATH.read_text(encoding="utf-8"))
+
+    monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: {"alerts": []})
+    third = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert third["detector_source"] == "ai"
+    assert third["ai_meta"]["live"] == 1
+
+
+def test_no_key_does_not_reuse_detection_cache(monkeypatch, tmp_path) -> None:
+    _enable_ai(monkeypatch, tmp_path)
+    raw_a, a = _frames([{"value_raw": "10"}], "A")
+    raw_b, b = _frames([{"value_raw": "20"}], "B")
+    monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: {"alerts": []})
+    cached = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert cached["detector_source"] == "ai"
+    assert ai.CACHE_PATH.exists()
+    monkeypatch.delenv("AI_KEY", raising=False)
+    monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: (_ for _ in ()).throw(
+        AssertionError("không có key thì không được gọi AI")))
+    result = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert result["detector_source"] == "rule_fallback"
+    assert result["ai_meta"]["reason"] == "Không có API key"
+
+
 # --- Quyết định đã lưu tái lập cảnh báo và chỉ số theo seed ---
 
 def test_ai_recorded_decisions_reproduce_alerts_and_metrics(monkeypatch, tmp_path) -> None:
@@ -261,6 +334,7 @@ def test_ai_recorded_decisions_reproduce_alerts_and_metrics(monkeypatch, tmp_pat
     alerts = [_alert(severity="BLOCK", reason="lệch giá trị")]
     monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: {"alerts": alerts})
     first = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b, store_path=store)
+    monkeypatch.delenv("AI_KEY", raising=False)
     monkeypatch.setattr(ai, "_call", boom)
     second = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b, store_path=store)
 
@@ -280,8 +354,7 @@ def _multi_frames(counts: dict[str, int], side: str) -> tuple[pd.DataFrame, pd.D
     return _frames(rows, side)
 
 
-def test_chunks_cap_near_20_rows_and_keep_entity_together(monkeypatch, tmp_path) -> None:
-    _enable_ai(monkeypatch, tmp_path)
+def test_chunks_cap_near_20_rows_and_keep_entity_together() -> None:
     counts = {iso: 2 for iso in ("ARG", "BLR", "IND", "NGA", "TLS", "UKR")}
     raw_a, a = _multi_frames(counts, "A")
     raw_b, b = _multi_frames(counts, "B")
@@ -300,6 +373,7 @@ def test_chunks_cap_near_20_rows_and_keep_entity_together(monkeypatch, tmp_path)
 
 def test_progress_callback_reports_chunks_and_rows_including_cache(monkeypatch, tmp_path) -> None:
     _enable_ai(monkeypatch, tmp_path)
+    monkeypatch.setattr(ai_detect, "CHUNK_MAX_WORKERS", 1)
     counts = {iso: 2 for iso in ("ARG", "BLR", "IND", "NGA", "TLS", "UKR")}
     raw_a, a = _multi_frames(counts, "A")
     raw_b, b = _multi_frames(counts, "B")
@@ -327,11 +401,48 @@ def test_progress_callback_reports_chunks_and_rows_including_cache(monkeypatch, 
     assert cached_calls == calls
 
 
+def test_parallel_chunks_keep_deterministic_order(monkeypatch, tmp_path) -> None:
+    _enable_ai(monkeypatch, tmp_path)
+    counts = {iso: 2 for iso in ("ARG", "BLR", "IND", "NGA", "TLS", "UKR")}
+    raw_a, a = _multi_frames(counts, "A")
+    raw_b, b = _multi_frames(counts, "B")
+
+    def make_call(barrier: threading.Barrier | None = None):
+        def call(payload_text, *args, **kwargs):
+            if barrier is not None:
+                barrier.wait(timeout=2)
+            rows = json.loads(payload_text)["rows"]["A"]
+            return {"alerts": [{
+                "rule_id": "VALUE_DIFF", "severity": "REVIEW", "side": "A",
+                "rows": [{"side": "A", "source_row": rows[0][0]}],
+                "reason": "lệch giá trị",
+            }]}
+        return call
+
+    monkeypatch.setattr(ai_detect, "CHUNK_MAX_WORKERS", 1)
+    monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "seq.json")
+    monkeypatch.setattr(ai, "_call", make_call())
+    seq = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert seq["detector_source"] == "ai" and seq["ai_meta"]["live"] == 2
+    signature = lambda res: [
+        (x["rule_id"], x["iso3"], x["year"], x["source_row"]) for x in res["alerts"]
+    ]
+
+    monkeypatch.setattr(ai_detect, "CHUNK_MAX_WORKERS", 4)
+    monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "par.json")
+    monkeypatch.setattr(ai, "_call", make_call(threading.Barrier(2)))
+    par = detect_with_ai(a, b, RULES, raw_a=raw_a, raw_b=raw_b)
+    assert par["detector_source"] == "ai" and par["ai_meta"]["live"] == 2
+    assert signature(par) == signature(seq)
+
+
 def test_run_seed_reproduces_metrics_from_recorded_ai_decisions(monkeypatch, tmp_path) -> None:
     """run_seed cùng seed, cùng store, AI lỗi sau lần ghi vẫn cho điểm như nhau."""
     _enable_ai(monkeypatch, tmp_path)
+    # Cặp nhỏ 2 năm × 3 địa phương đủ để kiểm tra tái lập mà không chạy 233 lô dữ liệu đầy đủ.
+    raw_a, a = _multi_frames({"ARG": 2, "BLR": 2, "IND": 2}, "A")
+    raw_b, b = _multi_frames({"ARG": 2, "BLR": 2, "IND": 2}, "B")
     rules = load_rules()
-    a, b, _ = clean_pair()
     third_map, _scores = evaluate.completeness_thirds(a, b)
     baseline = detect_all(a, b, rules)["alerts"]
     store = tmp_path / "seed.json"

@@ -28,6 +28,14 @@ def test_sample_files_match_manifest_and_row_caps() -> None:
     manifest = json.loads(SAMPLES_MANIFEST_PATH.read_text(encoding="utf-8"))
     raw_manifest = json.loads((ROOT / "data" / "raw" / "manifest.json").read_text(encoding="utf-8"))
     assert set(manifest["sources"]) == set(raw_manifest["sources"])
+    source_fields = {
+        "source", "url", "params", "fetched_at", "file", "sha256", "rows", "entities",
+        "years", "unit", "pair", "side", "sample_of", "sample_countries",
+    }
+    for info in manifest["sources"].values():
+        assert set(info) == source_fields
+    for pair_info in manifest["pairs"].values():
+        assert set(pair_info) == {"countries", "max_rows_per_file"}
     for pair_id, cap in ROW_CAPS.items():
         pair = load_sample_pair(pair_id, mapped=False, manifest_path=SAMPLES_MANIFEST_PATH)
         assert len(pair["a"]) <= cap

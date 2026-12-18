@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
-from src import audit
+from src import ai, ai_detect, audit
 from src.load import load_sample_pair
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
@@ -66,3 +67,41 @@ def test_sample_load_auto_maps_without_ai_consent(monkeypatch) -> None:
     assert not at.exception
     warning_text = " ".join(str(w.value) for w in at.warning)
     assert "quy tắc dự phòng" in warning_text
+
+
+@pytest.mark.parametrize("fail_first", [False, True])
+def test_api_error_progress_and_fallback(monkeypatch, tmp_path, fail_first) -> None:
+    monkeypatch.setenv("AI_KEY", "test-key")
+    monkeypatch.setenv("AI_API", "http://127.0.0.1:9")
+    monkeypatch.setenv("MODEL_ID", "test-model")
+    monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "cache.json")
+    monkeypatch.setattr(ai_detect, "CHUNK_MAX_WORKERS", 1)
+    monkeypatch.setattr(audit, "log_event", lambda *args, **kwargs: None)
+    calls = 0
+
+    def flaky(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if fail_first or calls > 1:
+            raise RuntimeError("429")
+        return {"alerts": []}
+
+    monkeypatch.setattr(ai, "_call", flaky)
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    assert not at.exception
+    next(b for b in at.button if "Nạp cặp mẫu" in b.label).click().run()
+    at.sidebar.radio[0].set_value("2. Ánh xạ cột và đơn vị").run()
+    at.checkbox[0].check().run()
+    next(b for b in at.button if "Chạy kiểm tra chất lượng" in b.label).click().run()
+    assert not at.exception
+    assert calls == (1 if fail_first else 2)
+    progress_text = at.progress[0].text
+    if fail_first:
+        assert "AI lỗi trước lô đầu tiên (0/4 lô)" in progress_text
+    else:
+        assert "Đã xử lý 1/4 lô · 33/94 dòng" in progress_text
+    assert "→ chuyển quy tắc dự phòng." in progress_text
+    warning_text = " ".join(str(w.value) for w in at.warning)
+    assert "quy tắc dự phòng" in warning_text
+    assert "Lỗi AI (RuntimeError)" in warning_text

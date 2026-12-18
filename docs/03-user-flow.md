@@ -107,8 +107,9 @@ Thành phần:
   đồng ý gửi dữ liệu cho AI.
 - Dòng thông báo: dữ liệu đã ánh xạ sẽ được gửi tới AI để phát hiện lỗi khi bấm chạy.
 - Khi chạy: thanh tiến trình hiện `Đã xử lý X/Y lô · Z/W dòng` sau mỗi lô (kể cả lô từ cache/quyết
-  định đã lưu). Nếu thiếu key, thanh báo bộ quy tắc dự phòng xử lý toàn bộ dòng; nếu AI lỗi giữa
-  chừng, thanh giữ số lô/dòng đã xử lý trước khi chuyển dự phòng; spinner và banner nguồn giữ nguyên.
+  định đã lưu), tối đa 4 lô gửi song song. Nếu thiếu key, thanh báo bộ quy tắc dự phòng xử lý toàn
+  bộ dòng (không dùng lại cache phát hiện cũ); nếu AI lỗi giữa chừng, thanh giữ số lô/dòng đã xử lý
+  trước khi chuyển dự phòng; spinner và banner nguồn giữ nguyên.
 
 Ràng buộc:
 
@@ -179,7 +180,10 @@ decision_source, reviewed_at` (UTC). CSV xuất chỉ giữ cột cho phép tron
 Thành phần:
 
 - Nút `Chạy bộ tiêm lỗi và tính chỉ số` (lần đầu có gọi AI có thể mất vài phút; có quyết định đã
-  lưu thì tái lập nhanh).
+  lưu thì tái lập nhanh, kể cả khi không có API key). Trên `data/raw/` pair1 hiện tại có 233 lô/lần
+  chạy (lô ~20 dòng, tối đa 4 lô song song), nên một lần chạy lạnh đủ baseline + 3 seed hiệu chỉnh
+  + 5 seed đánh giá cần khoảng 2.097 lời gọi AI; báo cáo đang commit là kết quả lịch sử 27/28
+  lô/lần chạy với nguồn `rule_fallback`.
 - Nếu chưa chạy trong phiên: đọc `reports/metrics.json` có sẵn.
 - Bảng nguồn quyết định phát hiện theo từng lần chạy (baseline, seed hiệu chỉnh 1–3, seed đánh
   giá 101–105): nguồn, model, prompt, số lô, live/cache/đã lưu, lý do fallback.
@@ -187,8 +191,9 @@ Thành phần:
   an toàn; giải thích; audit; phần hạn chế; expander nhật ký kiểm toán.
 
 Luồng nền khi bấm nút: `evaluate.run_all()` → tiêm lỗi seed 1–3 và 101–105 → `detect_with_ai`
-(lưu quyết định vào `reports/ai_decisions/`) → chấm điểm → ghi `reports/rai_report.md`,
-`reports/metrics.json`, `reports/preexisting_alerts_sample.csv` → ghi audit `evaluation`.
+(lưu quyết định vào `reports/ai_decisions/`, chỉ lưu lô đã kiểm tra hợp lệ) → chấm điểm → ghi
+`reports/rai_report.md`, `reports/metrics.json`, `reports/preexisting_alerts_sample.csv` → ghi
+audit `evaluation`.
 
 ### Màn 6 – Tài liệu
 

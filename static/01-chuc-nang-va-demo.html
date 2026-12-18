@@ -243,7 +243,8 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <li><code>ai_detect.detect_with_ai</code> chia dữ liệu đã ánh xạ (giữ nguyên giá trị gốc) thành lô theo địa
   phương (tối đa 10 địa phương / ~20 dòng A+B mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh;
   địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng), gửi kèm danh mục quy tắc + ngưỡng + bảng
-  tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô. Khi chạy trên giao diện, thanh tiến
+  tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô; các lô được gửi song song tối đa 4
+  (<code>CHUNK_MAX_WORKERS=4</code>) và tổng hợp theo đúng thứ tự lô. Khi chạy trên giao diện, thanh tiến
   trình cập nhật <code>Đã xử lý X/Y lô · Z/W dòng</code> sau mỗi lô (kể cả lô lấy từ cache/quyết định đã lưu).</li>
 <li>AI trả về danh sách cảnh báo tự chọn <code>rule_id</code> trong danh mục cấu hình và mức độ
   <code>BLOCK/REVIEW/INFO</code>. Mỗi cảnh báo chỉ gồm các trường AI phải quyết định: <code>rule_id</code>, <code>severity</code>,
@@ -253,8 +254,10 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
   so sánh và loại khỏi bảng xếp hạng.</li>
 <li>Nếu thiếu key, API lỗi/timeout/429/JSON hỏng/cắt cụt, hoặc <strong>bất kỳ</strong> cảnh báo nào không hợp lệ
   (kể cả ở lô sau) thì toàn bộ lần chạy dùng bộ quy tắc dự phòng, gắn <code>decision_source =
-  rule_fallback</code> và lý do trong <code>ai_meta.reason</code>; không trộn cảnh báo AI với quy tắc. Thanh tiến
-  trình giữ trạng thái tương ứng: hết lô, hoặc số lô đã xử lý trước khi chuyển dự phòng.</li>
+  rule_fallback</code> và lý do trong <code>ai_meta.reason</code>; không trộn cảnh báo AI với quy tắc. Thiếu key ở
+  giao diện không dùng lại cache phát hiện cũ (quyết định đã lưu của bộ đánh giá vẫn tái lập được
+  offline). Phản hồi AI lỗi/không hợp lệ không được ghi vào cache; bản cache lỗi cũ bị xóa khi gặp.
+  Thanh tiến trình giữ trạng thái tương ứng: hết lô, hoặc số lô đã xử lý trước khi chuyển dự phòng.</li>
 <li>Bản thân bộ quy tắc dự phòng vẫn giữ 10 quy tắc dưới đây; AI và quy tắc dùng chung danh mục này.</li>
 <li>Quyết định AI của lần đánh giá được lưu theo hash lô tại <code>reports/ai_decisions/</code> để chạy lại cho
   cùng cảnh báo/chỉ số.</li>
@@ -376,12 +379,17 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <ul>
 <li><code>data/raw/manifest.json</code>: URL, tham số, thời điểm tải, SHA-256, số hàng, số địa phương,
   danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.</li>
-<li><code>data/samples/manifest.json</code>: quốc gia được chọn, trần dòng mỗi file và SHA-256 của 4 CSV mẫu UI
-  (<code>pair1</code> 50/44 dòng, <code>pair2</code> 100/55 dòng); sinh lại bằng <code>python scripts/build_samples.py</code>.</li>
+<li><code>data/samples/manifest.json</code>: quốc gia được chọn, trần dòng mỗi file, nguồn gốc <code>sample_of</code> và
+  SHA-256/số hàng/số địa phương/danh sách năm của 4 CSV mẫu UI (<code>pair1</code> 50/44 dòng, <code>pair2</code>
+  100/55 dòng); chỉ chép các trường mô tả mẫu, <strong>không</strong> chép thống kê raw (<code>rows_fetched</code>,
+  <code>dimension_values</code>, …) vào manifest mẫu và không lặp <code>sides</code> trong <code>pairs</code>; sinh lại bằng
+  <code>python scripts/build_samples.py</code>.</li>
 <li><code>data/audit.sqlite3</code>: bảng chỉ ghi thêm; trigger chặn <code>UPDATE</code>/<code>DELETE</code>.</li>
-<li>Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.</li>
+<li>Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt; ghi atomic có khóa, chỉ
+  lưu phản hồi đã kiểm tra hợp lệ.</li>
 <li><code>data/ai_decisions/</code> khi chạy UI; <code>reports/ai_decisions/</code> lưu quyết định AI theo seed/chunk cho
-  đánh giá tái lập được. <code>rules.yaml</code> có <code>version</code>; đổi ngưỡng/mức/nhóm phải tăng version.</li>
+  đánh giá tái lập được (chỉ lưu lô hợp lệ, <code>complete</code> khi cả lần chạy thành công). <code>rules.yaml</code> có
+  <code>version</code>; đổi ngưỡng/mức/nhóm phải tăng version.</li>
 </ul>
 <h2 id="3-oan-demo-ung-voi-chuc-nang-nao">3. Đoạn demo ứng với chức năng nào</h2>
 <p>Câu mô tả demo:</p>
@@ -536,8 +544,11 @@ python -m pytest -q
 # Sinh lại metrics + báo cáo Responsible AI
 python scripts/run_eval.py
 </code></pre>
-<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 48 passed; báo cáo ghi 6 nhóm lỗi,
-công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.</p>
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 59 passed; báo cáo ghi 6 nhóm lỗi,
+công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
+Lưu ý: <code>reports/</code> đang commit là kết quả lịch sử (27/28 lô/lần chạy, <code>rule_fallback</code>); chunking
+~20 dòng hiện tại tạo 233 lô/lần chạy trên <code>data/raw/</code> pair1, tức khoảng 2.097 lời gọi AI cho một
+lần chạy lại lạnh đầy đủ (baseline + 3 seed hiệu chỉnh + 5 seed đánh giá).</p>
 </article>
 <div class="pager"><a href="index.html">← Tổng quan</a><a href="02-kien-truc.html">Kiến trúc →</a></div>
 <footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.

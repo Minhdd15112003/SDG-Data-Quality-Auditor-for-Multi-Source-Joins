@@ -97,13 +97,13 @@ flowchart TB
 | `src/normalize.py` | Parse số/năm/chiều, tạo schema chuẩn, đơn vị mặc định | `normalize_frame`, `parse_number`, `parse_year` |
 | `src/merge.py` | Khóa ghép, khử trùng, outer join, thống kê mất dòng | `joinable`, `deduplicate`, `outer_join` |
 | `src/rules.py` | 10 quy tắc dự phòng, gắn `quality_flag`, giải thích cảnh báo | `detect_all`, `key_alerts`, `period_alerts`, `unit_alerts`, `value_alerts`, `apply_quality_flags`, `explain_alert_rule` |
-| `src/ai_detect.py` | AI phát hiện từ dữ liệu thô theo lô địa phương, schema JSON nghiêm ngặt, kiểm tra cảnh báo, lưu quyết định theo seed, fallback toàn lần chạy | `detect_with_ai`, `DecisionStore`, `_build_chunks`, `_build_payload`, `_validate_alerts` |
+| `src/ai_detect.py` | AI phát hiện từ dữ liệu thô theo lô địa phương, schema JSON nghiêm ngặt, gọi tối đa 4 lô song song, kiểm tra cảnh báo, lưu quyết định theo seed, fallback toàn lần chạy | `detect_with_ai`, `DecisionStore`, `_build_chunks`, `_build_payload`, `_validate_alerts`, `CHUNK_MAX_WORKERS` |
 | `src/audit.py` | Nhật ký SQLite append-only, chặn sửa/xóa | `init_db`, `log_event`, `read_events`, `try_mutation` |
-| `src/ai.py` | Gọi AI (OpenAI-compatible), schema JSON, cache, dự phòng cho mapping/explain | `suggest_mapping`, `explain_alert`, `_call`, `api_config` |
+| `src/ai.py` | Gọi AI (OpenAI-compatible), schema JSON, cache atomic có khóa, dự phòng cho mapping/explain | `suggest_mapping`, `explain_alert`, `_call`, `api_config`, `_atomic_write_json` |
 | `src/inject.py` | Sinh bản sao lỗi có đáp án cho 12 kiểu lỗi + 3 bẫy | `inject_pair`, `write_injected`, `ERROR_GROUPS` |
 | `src/evaluate.py` | Chấm điểm, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, dùng nhóm lỗi từ config, báo cáo nguồn phát hiện | `run_all`, `run_seed`, `score_seed`, `aggregate`, `render_report`, `_rule_groups` |
 | `scripts/fetch_data.py` | Tải UN/WB, chuẩn hóa, ghi snapshot + manifest, `--check` offline | `main`, `fetch_un`, `fetch_world_bank` |
-| `scripts/build_samples.py` | Cắt 4 CSV mẫu UI từ snapshot đầy đủ: chọn quốc gia có mặt ở cả A/B, giữ trọn mọi năm, trải nhiều châu lục, trần 50/100 dòng mỗi file, ghi `data/samples/manifest.json` | `build_samples`, `main` |
+| `scripts/build_samples.py` | Cắt 4 CSV mẫu UI từ snapshot đầy đủ: chọn quốc gia có mặt ở cả A/B, giữ trọn mọi năm, trải nhiều châu lục, trần 50/100 dòng mỗi file, ghi `data/samples/manifest.json` chỉ với trường mô tả mẫu | `build_samples`, `main` |
 | `scripts/run_eval.py` | Chạy đánh giá end-to-end trên `data/raw/`, in tóm tắt | `main` |
 
 ## 4. Pipeline xử lý một lần kiểm tra
@@ -131,8 +131,8 @@ flowchart TD
     O --> A1A[audit.log_event]
 ```
 
-Thứ tự khi AI chạy: chia lô theo địa phương → gọi AI → kiểm tra toàn bộ cảnh báo → ghép → gắn
-cờ. Khi fallback, `rules.detect_all` giữ thứ tự schema → khóa → trùng khóa → kỳ → đơn vị → ghép →
+Thứ tự khi AI chạy: chia lô theo địa phương → gửi tối đa 4 lô song song → kiểm tra toàn bộ cảnh
+báo → ghép → gắn cờ. Khi fallback, `rules.detect_all` giữ thứ tự schema → khóa → trùng khóa → kỳ → đơn vị → ghép →
 giá trị → gắn cờ.
 
 ## 5. Hợp đồng dữ liệu
@@ -184,10 +184,13 @@ Mỗi nguồn trong `data/raw/manifest.json` ghi: `source, url, params, fetched_
 rows_fetched, entities, years, unit, dimension_values / aggregates_removed, unmapped_or_aggregate_codes /
 codes_not_in_country_list, rows_without_value`. Đây là bằng chứng "phiên bản hai nguồn" cho đánh giá.
 
-`data/samples/manifest.json` có cùng cấu trúc `sources` nhưng trỏ file trong `data/samples/`, ghi
-`rows`, `entities`, `years`, `sha256`, `sample_of`, `sample_countries`, cùng mục `pairs` nêu quốc gia
-và trần dòng. `load.load_sample_pair` mặc định đọc manifest raw để eval/đánh giá dùng đủ dữ liệu;
-màn 1 của `app.py` truyền `SAMPLES_MANIFEST_PATH` để nạp mẫu UI đã cắt.
+`data/samples/manifest.json` có `sources` cùng khóa nguồn nhưng chỉ giữ trường mô tả mẫu:
+`source, url, params, fetched_at, file, sha256, rows, entities, years, unit, pair, side, sample_of,
+sample_countries` (trỏ file trong `data/samples/`); không chép thống kê raw như `rows_fetched`,
+`dimension_values`, `aggregates_removed`… và mục `pairs` chỉ có `countries` + `max_rows_per_file`
+(không lặp `sides`, vì đã có `sources[*].pair/side/file/rows/sha256`). `load.load_sample_pair` mặc
+định đọc manifest raw để eval/đánh giá dùng đủ dữ liệu; màn 1 của `app.py` truyền
+`SAMPLES_MANIFEST_PATH` để nạp mẫu UI đã cắt.
 
 ## 6. Cấu hình
 
@@ -218,7 +221,12 @@ màn 1 của `app.py` truyền `SAMPLES_MANIFEST_PATH` để nạp mẫu UI đã
 - `src/evaluate.py` là nơi duy nhất ghép cảnh báo với đáp án. Nó gọi `detect_with_ai` với đúng bộ
   phát hiện dùng trên giao diện; quyết định AI lưu theo seed ở `reports/ai_decisions/seed_{seed}.json`
   (hash lô gồm payload, rules, model, prompt version) để lần chạy sau dùng lại không cần gọi API.
-  Baseline dùng `baseline.json`. Nếu baseline fallback thì mọi seed fallback đồng bộ để cùng nguồn.
+  Chỉ các lô đã kiểm tra hợp lệ mới được ghi; file chỉ `complete` khi cả lần chạy thành công; quyết
+  định đã lưu vẫn tái lập được khi không có API key. Baseline dùng `baseline.json`. Nếu baseline
+  fallback thì mọi seed fallback đồng bộ để cùng nguồn. Trên `data/raw/` pair1, lô ~20 dòng chia
+  thành 233 lô/lần chạy; baseline + 3 seed hiệu chỉnh + 5 seed đánh giá cần khoảng 2.097 lời gọi AI
+  nếu chạy lạnh toàn bộ (tối đa 4 lô song song). Báo cáo đang commit là kết quả lịch sử (27/28
+  lô/lần chạy, `rule_fallback`), không phải số liệu của lần chạy lạnh 2.097 lời gọi.
 - Test `test_detector_does_not_import_injection_or_ground_truth` chặn hồi quy cho cả `ai_detect.py`.
 
 Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu người dùng, vừa chạy trên dữ liệu tiêm lỗi.
@@ -236,15 +244,20 @@ Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu ngư�
     File tải lên được tự động gọi ngay sau khi nạp; lỗi/không key thì giữ gợi ý từ đồng nghĩa.
   - Phát hiện: gửi dữ liệu đã ánh xạ theo lô địa phương (tối đa 10 địa phương / ~20 dòng A+B/lô;
     địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng, gồm cả hai nguồn, mọi năm trong khoảng
-    so sánh) + danh mục quy tắc/ngưỡng + bảng mã/tên quốc gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (`rule_id`,
+    so sánh; gửi tối đa 4 lô song song bằng `ThreadPoolExecutor` và tổng hợp theo thứ tự lô)
+    + danh mục quy tắc/ngưỡng + bảng mã/tên quốc gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (`rule_id`,
     `severity`, `side`, `rows`, `reason`); `iso3`/`year`/`source_file` hệ thống tự dựng.
     Không temperature, `reasoning_effort="low"`, JSON schema strict với mọi property bắt buộc
     và `additionalProperties: false`. Không có checkbox đồng ý gửi AI; giao diện ghi rõ.
   - Giải thích: chỉ gửi cảnh báo + bằng chứng.
   - Thiếu key/lỗi/timeout/429/JSON hỏng/trả lời sai schema hoặc cảnh báo không hợp lệ → fallback
-    toàn lần chạy (ánh xạ: từ đồng nghĩa; phát hiện: bộ quy tắc; giải thích: mẫu tiếng Việt).
-  - Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; `src/ai.py._call` không retry
-    mặc định (`max_retries=0`) để lỗi/timeout không kéo dài.
+    toàn lần chạy (ánh xạ: từ đồng nghĩa; phát hiện: bộ quy tắc; giải thích: mẫu tiếng Việt). Thiếu
+    key ở phát hiện không dùng lại cache phát hiện cũ; quyết định đã lưu của đánh giá vẫn tái lập
+    offline.
+  - Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; ghi atomic qua file tạm +
+    `os.replace`, có khóa luồng; chỉ lưu phản hồi AI đã kiểm tra hợp lệ, phản hồi lỗi/không hợp lệ
+    không được cache và bản cache lỗi cũ bị xóa khi gặp. `src/ai.py._call` không retry mặc định
+    (`max_retries=0`) để lỗi/timeout không kéo dài.
 
 ## 9. Cây thư mục
 

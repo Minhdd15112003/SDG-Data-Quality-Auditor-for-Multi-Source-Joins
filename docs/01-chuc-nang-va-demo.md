@@ -72,7 +72,8 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
 - `ai_detect.detect_with_ai` chia dữ liệu đã ánh xạ (giữ nguyên giá trị gốc) thành lô theo địa
   phương (tối đa 10 địa phương / ~20 dòng A+B mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh;
   địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng), gửi kèm danh mục quy tắc + ngưỡng + bảng
-  tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô. Khi chạy trên giao diện, thanh tiến
+  tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô; các lô được gửi song song tối đa 4
+  (`CHUNK_MAX_WORKERS=4`) và tổng hợp theo đúng thứ tự lô. Khi chạy trên giao diện, thanh tiến
   trình cập nhật `Đã xử lý X/Y lô · Z/W dòng` sau mỗi lô (kể cả lô lấy từ cache/quyết định đã lưu).
 - AI trả về danh sách cảnh báo tự chọn `rule_id` trong danh mục cấu hình và mức độ
   `BLOCK/REVIEW/INFO`. Mỗi cảnh báo chỉ gồm các trường AI phải quyết định: `rule_id`, `severity`,
@@ -82,8 +83,10 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
   so sánh và loại khỏi bảng xếp hạng.
 - Nếu thiếu key, API lỗi/timeout/429/JSON hỏng/cắt cụt, hoặc **bất kỳ** cảnh báo nào không hợp lệ
   (kể cả ở lô sau) thì toàn bộ lần chạy dùng bộ quy tắc dự phòng, gắn `decision_source =
-  rule_fallback` và lý do trong `ai_meta.reason`; không trộn cảnh báo AI với quy tắc. Thanh tiến
-  trình giữ trạng thái tương ứng: hết lô, hoặc số lô đã xử lý trước khi chuyển dự phòng.
+  rule_fallback` và lý do trong `ai_meta.reason`; không trộn cảnh báo AI với quy tắc. Thiếu key ở
+  giao diện không dùng lại cache phát hiện cũ (quyết định đã lưu của bộ đánh giá vẫn tái lập được
+  offline). Phản hồi AI lỗi/không hợp lệ không được ghi vào cache; bản cache lỗi cũ bị xóa khi gặp.
+  Thanh tiến trình giữ trạng thái tương ứng: hết lô, hoặc số lô đã xử lý trước khi chuyển dự phòng.
 - Bản thân bộ quy tắc dự phòng vẫn giữ 10 quy tắc dưới đây; AI và quy tắc dùng chung danh mục này.
 - Quyết định AI của lần đánh giá được lưu theo hash lô tại `reports/ai_decisions/` để chạy lại cho
   cùng cảnh báo/chỉ số.
@@ -147,12 +150,17 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
 
 - `data/raw/manifest.json`: URL, tham số, thời điểm tải, SHA-256, số hàng, số địa phương,
   danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.
-- `data/samples/manifest.json`: quốc gia được chọn, trần dòng mỗi file và SHA-256 của 4 CSV mẫu UI
-  (`pair1` 50/44 dòng, `pair2` 100/55 dòng); sinh lại bằng `python scripts/build_samples.py`.
+- `data/samples/manifest.json`: quốc gia được chọn, trần dòng mỗi file, nguồn gốc `sample_of` và
+  SHA-256/số hàng/số địa phương/danh sách năm của 4 CSV mẫu UI (`pair1` 50/44 dòng, `pair2`
+  100/55 dòng); chỉ chép các trường mô tả mẫu, **không** chép thống kê raw (`rows_fetched`,
+  `dimension_values`, …) vào manifest mẫu và không lặp `sides` trong `pairs`; sinh lại bằng
+  `python scripts/build_samples.py`.
 - `data/audit.sqlite3`: bảng chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
-- Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.
+- Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt; ghi atomic có khóa, chỉ
+  lưu phản hồi đã kiểm tra hợp lệ.
 - `data/ai_decisions/` khi chạy UI; `reports/ai_decisions/` lưu quyết định AI theo seed/chunk cho
-  đánh giá tái lập được. `rules.yaml` có `version`; đổi ngưỡng/mức/nhóm phải tăng version.
+  đánh giá tái lập được (chỉ lưu lô hợp lệ, `complete` khi cả lần chạy thành công). `rules.yaml` có
+  `version`; đổi ngưỡng/mức/nhóm phải tăng version.
 
 ## 3. Đoạn demo ứng với chức năng nào
 
@@ -263,5 +271,8 @@ python -m pytest -q
 python scripts/run_eval.py
 ```
 
-Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 48 passed; báo cáo ghi 6 nhóm lỗi,
+Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 59 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
+Lưu ý: `reports/` đang commit là kết quả lịch sử (27/28 lô/lần chạy, `rule_fallback`); chunking
+~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1, tức khoảng 2.097 lời gọi AI cho một
+lần chạy lại lạnh đầy đủ (baseline + 3 seed hiệu chỉnh + 5 seed đánh giá).

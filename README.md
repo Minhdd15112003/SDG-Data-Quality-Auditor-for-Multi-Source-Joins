@@ -59,9 +59,10 @@ Các biến môi trường:
 | `MODEL_ID` | Tên model AI |
 
 Thiếu key hoặc API lỗi (timeout, 429, JSON hỏng) thì ứng dụng vẫn chạy: ánh xạ dùng danh sách
-từ đồng nghĩa, phát hiện dùng toàn bộ bộ quy tắc dự phòng, giải thích dùng mẫu tiếng Việt; nguồn
-quyết định (`ai` hay `rule_fallback`) luôn được ghi rõ trên giao diện, trong cảnh báo và báo cáo.
-Không có API key nào được viết trong code hay commit lên repo.
+từ đồng nghĩa, phát hiện dùng toàn bộ bộ quy tắc dự phòng (không dùng lại cache phát hiện khi thiếu
+key; riêng quyết định AI đã lưu của bộ đánh giá vẫn tái lập được offline), giải thích dùng mẫu
+tiếng Việt; nguồn quyết định (`ai` hay `rule_fallback`) luôn được ghi rõ trên giao diện, trong cảnh
+báo và báo cáo. Không có API key nào được viết trong code hay commit lên repo.
 
 CSV không bắt buộc cột cố định: header lạ vẫn nạp được; nếu thiếu vai trò cột thì hệ thống vẫn
 chạy và sinh cảnh báo mức bảng/cột `SCHEMA_COLUMN` (`iso3=None, year=None`). Giả định CSV luôn có
@@ -119,7 +120,8 @@ Bản web tĩnh của các tài liệu: mở `static/index.html`, hoặc sinh l�
    và bấm gợi ý AI lại. Kiểm tra trên toàn bộ năm có trong file. Không có checkbox đồng ý gửi AI: ứng dụng ghi rõ dữ liệu đã ánh xạ sẽ được
    gửi tới AI khi chạy; người dùng vẫn phải tích xác nhận ánh xạ trước khi bấm chạy. Khi chạy,
    thanh tiến trình hiện `Đã xử lý X/Y lô · Z/W dòng` (tối đa ~20 dòng A+B mỗi lô AI; địa phương
-   nhiều hơn 20 dòng nằm trọn trong lô riêng); fallback giữ rõ trạng thái nguồn.
+   nhiều hơn 20 dòng nằm trọn trong lô riêng; gửi song song tối đa 4 lô theo `CHUNK_MAX_WORKERS`);
+   fallback giữ rõ trạng thái nguồn.
 3. **Kết quả** — hiện rõ nguồn phát hiện (AI kèm model/prompt/số lô, hoặc quy tắc dự phòng kèm lý do);
    thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; bảng cảnh báo có cột `nguon` và `ly_do`;
    mở cảnh báo thấy lý do của AI (hoặc quy tắc dự phòng) + hướng xử lý, hàng gốc hai nguồn, ngưỡng,
@@ -164,13 +166,17 @@ các hàng gốc; mức độ do AI chọn điều khiển `quality_flag`, việ
 ## Kết quả đánh giá thật
 
 Sinh bởi `python scripts/run_eval.py`, xem đầy đủ tại `reports/rai_report.md` và `reports/metrics.json`.
-Seed hiệu chỉnh 1–3; seed đánh giá 101–105. **Nguồn phát hiện của lần chạy hiện tại: `rule_fallback`
-cho baseline và toàn bộ seed** (model `qwen4-35b-a3b-free`, prompt `2.0`; lần chạy gần nhất dịch
-vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` nên hệ thống fallback đồng bộ, không trộn
-cảnh báo AI). Bảng nguồn theo
-từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô, chạy lại sẽ ghi quyết định AI vào
-`reports/ai_decisions/` và báo cáo tự cập nhật nguồn `ai`; các test mock kiểm chứng nhánh AI
-(`rule_id`/mức độ/`quality_flag`, fallback, tái lập từ quyết định đã lưu).
+Seed hiệu chỉnh 1–3; seed đánh giá 101–105. **Báo cáo đang commit là kết quả lịch sử của lần chạy
+trước khi đổi sang lô ~20 dòng** (model `qwen4-35b-a3b-free`, prompt `2.0`; baseline 27 lô, các seed
+khác 28 lô) và **nguồn phát hiện hiện tại trong báo cáo là `rule_fallback`** cho baseline và toàn bộ
+seed, do lần chạy đó dịch vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` nên hệ thống fallback
+đồng bộ, không trộn cảnh báo AI. Với chunking ~20 dòng hiện tại trên `data/raw/` đầy đủ, pair1 có
+**233 lô/lần chạy** (234 địa phương; 5.080 dòng A + 2.387 dòng B), nên một lần chạy lại lạnh đầy đủ
+(baseline + 3 seed hiệu chỉnh + 5 seed đánh giá) cần khoảng **2.097 lời gọi AI** — chỉ nên chạy lại
+khi thực sự cần và cân nhắc giới hạn rate limit; tối đa 4 lô được gửi song song
+(`CHUNK_MAX_WORKERS=4`). Bảng nguồn theo từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô,
+chạy lại sẽ ghi quyết định AI vào `reports/ai_decisions/` và báo cáo tự cập nhật nguồn `ai`; các test
+mock kiểm chứng nhánh AI (`rule_id`/mức độ/`quality_flag`, fallback, tái lập từ quyết định đã lưu).
 
 | Nhóm | TP | FP | FN | Precision | Recall |
 | --- | --- | --- | --- | --- | --- |
@@ -207,9 +213,12 @@ từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô, ch
   không thể bịa; sai một cảnh báo là cả lần chạy dùng quy tắc dự phòng.
 - CSV xuất chỉ chứa cột cho phép và vô hiệu hóa công thức độc hại (`=`, `+`, `-`, `@`).
 - Nhật ký SQLite `data/audit.sqlite3` chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
-- Cache AI lưu theo hash đầu vào kèm model, thời điểm và phiên bản prompt (`src/ai.py`).
-- Quyết định AI khi đánh giá được lưu theo seed tại `reports/ai_decisions/` để chạy lại cho cùng
-  cảnh báo và chỉ số; báo cáo ghi rõ nguồn phát hiện của từng lần chạy, không bịa chỉ số.
+- Cache AI lưu atomic, có khóa, theo hash đầu vào kèm model, thời điểm và phiên bản prompt
+  (`src/ai.py`); chỉ lưu phản hồi AI đã kiểm tra hợp lệ (phản hồi lỗi/không hợp lệ không bị cache,
+  bản cache lỗi cũ bị xóa khi gặp).
+- Quyết định AI khi đánh giá được lưu atomic theo hash lô tại `reports/ai_decisions/` (chỉ lưu lô đã
+  kiểm tra hợp lệ; `complete: true` khi cả lần chạy thành công) để chạy lại cho cùng cảnh báo và
+  chỉ số; báo cáo ghi rõ nguồn phát hiện của từng lần chạy, không bịa chỉ số.
 
 ## Cấu trúc
 
@@ -249,6 +258,9 @@ docs/                  # chức năng + demo, kiến trúc, user flow, Responsib
 - UN trả về 2000–2025, World Bank chỉ tải 2015–2025; khoảng so sánh do người dùng chọn.
 - Hai nguồn Internet/băng rộng cùng do ITU cung cấp nên không độc lập.
 - Bộ tiêm lỗi chỉ dựa trên cặp 1 và các kiểu lỗi tổng hợp; chưa bao phủ lỗi ngữ nghĩa của chỉ tiêu.
+- `reports/metrics.json`/`reports/rai_report.md` đang commit là kết quả lịch sử (27/28 lô/lần chạy,
+  `rule_fallback`); chunking ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1, tức
+  khoảng 2.097 lời gọi nếu chạy lại lạnh toàn bộ baseline + 8 seed.
 - AI có thể bỏ sót/báo nhầm; lỗi API hoặc cảnh báo không hợp lệ khiến cả lần chạy dùng quy tắc dự
   phòng. Nếu model/key hiện tại không xử lý được, báo cáo ghi rõ `rule_fallback` và lý do.
 - Nhóm công bằng chia theo độ đầy đủ dữ liệu, không theo thu nhập hay vùng địa lý.

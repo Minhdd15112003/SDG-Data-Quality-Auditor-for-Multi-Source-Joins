@@ -245,8 +245,9 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
   đồng ý gửi dữ liệu cho AI.</li>
 <li>Dòng thông báo: dữ liệu đã ánh xạ sẽ được gửi tới AI để phát hiện lỗi khi bấm chạy.</li>
 <li>Khi chạy: thanh tiến trình hiện <code>Đã xử lý X/Y lô · Z/W dòng</code> sau mỗi lô (kể cả lô từ cache/quyết
-  định đã lưu). Nếu thiếu key, thanh báo bộ quy tắc dự phòng xử lý toàn bộ dòng; nếu AI lỗi giữa
-  chừng, thanh giữ số lô/dòng đã xử lý trước khi chuyển dự phòng; spinner và banner nguồn giữ nguyên.</li>
+  định đã lưu), tối đa 4 lô gửi song song. Nếu thiếu key, thanh báo bộ quy tắc dự phòng xử lý toàn
+  bộ dòng (không dùng lại cache phát hiện cũ); nếu AI lỗi giữa chừng, thanh giữ số lô/dòng đã xử lý
+  trước khi chuyển dự phòng; spinner và banner nguồn giữ nguyên.</li>
 </ul>
 <p>Ràng buộc:</p>
 <ul>
@@ -345,7 +346,10 @@ decision_source, reviewed_at</code> (UTC). CSV xuất chỉ giữ cột cho phé
 <p>Thành phần:</p>
 <ul>
 <li>Nút <code>Chạy bộ tiêm lỗi và tính chỉ số</code> (lần đầu có gọi AI có thể mất vài phút; có quyết định đã
-  lưu thì tái lập nhanh).</li>
+  lưu thì tái lập nhanh, kể cả khi không có API key). Trên <code>data/raw/</code> pair1 hiện tại có 233 lô/lần
+  chạy (lô ~20 dòng, tối đa 4 lô song song), nên một lần chạy lạnh đủ baseline + 3 seed hiệu chỉnh</li>
+<li>5 seed đánh giá cần khoảng 2.097 lời gọi AI; báo cáo đang commit là kết quả lịch sử 27/28
+  lô/lần chạy với nguồn <code>rule_fallback</code>.</li>
 <li>Nếu chưa chạy trong phiên: đọc <code>reports/metrics.json</code> có sẵn.</li>
 <li>Bảng nguồn quyết định phát hiện theo từng lần chạy (baseline, seed hiệu chỉnh 1–3, seed đánh
   giá 101–105): nguồn, model, prompt, số lô, live/cache/đã lưu, lý do fallback.</li>
@@ -353,8 +357,9 @@ decision_source, reviewed_at</code> (UTC). CSV xuất chỉ giữ cột cho phé
   an toàn; giải thích; audit; phần hạn chế; expander nhật ký kiểm toán.</li>
 </ul>
 <p>Luồng nền khi bấm nút: <code>evaluate.run_all()</code> → tiêm lỗi seed 1–3 và 101–105 → <code>detect_with_ai</code>
-(lưu quyết định vào <code>reports/ai_decisions/</code>) → chấm điểm → ghi <code>reports/rai_report.md</code>,
-<code>reports/metrics.json</code>, <code>reports/preexisting_alerts_sample.csv</code> → ghi audit <code>evaluation</code>.</p>
+(lưu quyết định vào <code>reports/ai_decisions/</code>, chỉ lưu lô đã kiểm tra hợp lệ) → chấm điểm → ghi
+<code>reports/rai_report.md</code>, <code>reports/metrics.json</code>, <code>reports/preexisting_alerts_sample.csv</code> → ghi
+audit <code>evaluation</code>.</p>
 <h3 id="man-6-tai-lieu">Màn 6 – Tài liệu</h3>
 <p>Không tham gia nghiệp vụ. Nhúng bản web tĩnh của 4 tài liệu và đề bài:</p>
 <ul>

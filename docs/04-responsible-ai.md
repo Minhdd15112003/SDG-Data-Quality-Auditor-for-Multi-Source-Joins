@@ -1,12 +1,16 @@
 # Đánh giá Responsible AI
 
 Tài liệu này trả lời: mỗi tiêu chí Responsible AI trong đồ án được **đo bằng gì**, **tính ở đâu
-trong code**, **số liệu thật hiện tại**, **cách tái lập**, và **hạn chế cần nói khi bảo vệ**.
+trong code**, **số liệu thật trong báo cáo đang commit**, **cách tái lập**, và **hạn chế cần nói
+khi bảo vệ**.
 
 Toàn bộ số liệu lấy từ `reports/metrics.json` và `reports/rai_report.md` do
-`python scripts/run_eval.py` sinh ra trên snapshot đang commit. Đánh giá luôn chạy trên
-`data/raw/` đầy đủ (`evaluate.clean_pair()`); `data/samples/` chỉ là bản cắt mẫu cho giao diện
-màn 1 và không tham gia tính chỉ số.
+`python scripts/run_eval.py` sinh ra trên snapshot đang commit. Đây là **kết quả lịch sử của lần
+chạy trước khi đổi sang lô ~20 dòng** (27/28 lô/lần chạy, nguồn `rule_fallback`); với chunking hiện
+tại, pair1 trên `data/raw/` chia thành 233 lô/lần chạy và một lần chạy lạnh đủ baseline + 3 seed
+hiệu chỉnh + 5 seed đánh giá cần khoảng 2.097 lời gọi AI (tối đa 4 lô song song). Đánh giá luôn
+chạy trên `data/raw/` đầy đủ (`evaluate.clean_pair()`); `data/samples/` chỉ là bản cắt mẫu cho giao
+diện màn 1 và không tham gia tính chỉ số.
 
 ## 0. Bản đồ 7 tiêu chí
 
@@ -20,12 +24,15 @@ màn 1 và không tham gia tính chỉ số.
 | Riêng tư | Có lộ dữ liệu cá nhân? | 3 ca quét/chặn/xuất an toàn | `privacy_suite`, `privacy.py` | 3/3 ĐẠT |
 | Trách nhiệm, minh bạch | Có lưu phiên bản, người duyệt, nguồn phát hiện? | Manifest SHA + audit append-only + bản ghi duyệt + `detector_sources` theo seed | `manifest.json`, `audit.py`, màn 4, `reports/ai_decisions/` | Audit 2 sự kiện, sửa bị chặn |
 
-> **Lưu ý về lần chạy thật hiện tại:** file `reports/metrics.json` ghi nguồn phát hiện của baseline
+> **Lưu ý về báo cáo đang commit:** file `reports/metrics.json` ghi nguồn phát hiện của baseline
 > và toàn bộ seed là `rule_fallback` (model `qwen4-35b-a3b-free`, prompt `2.0`, lý do
-> `Lỗi AI (InternalServerError)` — dịch vụ AI trả lỗi máy chủ ở lần chạy gần nhất). Đúng thiết
-> kế, toàn bộ lần đánh giá dùng chung bộ quy tắc dự phòng, không trộn cảnh báo AI; bảng nguồn ở mục
-> 1 của `reports/rai_report.md` ghi rõ từng lần chạy. Các test dùng mock chứng minh nhánh AI thật sự
-> điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, và tái lập từ quyết định đã lưu.
+> `Lỗi AI (InternalServerError)` — dịch vụ AI trả lỗi máy chủ ở lần chạy lịch sử đó; baseline 27 lô,
+> các seed khác 28 lô). Đúng thiết kế, toàn bộ lần đánh giá dùng chung bộ quy tắc dự phòng, không
+> trộn cảnh báo AI; bảng nguồn ở mục 1 của `reports/rai_report.md` ghi rõ từng lần chạy. Chunking
+> ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1, nên chạy lạnh lại toàn bộ 9 lần
+> (baseline + 3 seed hiệu chỉnh + 5 seed đánh giá) cần khoảng 2.097 lời gọi AI — không nên chạy lại
+> tuỳ tiện khi chưa cần hoặc chưa kiểm soát rate limit. Các test dùng mock chứng minh nhánh AI thật
+> sự điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, và tái lập từ quyết định đã lưu.
 
 ## 1. Hợp lệ, tin cậy — precision và recall
 
@@ -39,8 +46,9 @@ màn 1 và không tham gia tính chỉ số.
    hai bảng đã ánh xạ giữ giá trị gốc. AI tự chọn `rule_id` + mức độ; nếu thiếu key/lỗi/không
    hợp lệ thì cả lần chạy dùng `rules.detect_all` dự phòng. Bộ phát hiện **không** đọc ground truth.
    Quyết định AI lưu tại `reports/ai_decisions/seed_{seed}.json` theo hash lô (payload + rules +
-   model + prompt); chạy lại dùng quyết định đã lưu nên cùng seed cho cùng cảnh báo/chỉ số. Nếu
-   baseline fallback thì mọi seed fallback đồng bộ.
+   model + prompt); chỉ lô đã kiểm tra hợp lệ mới được ghi, file chỉ `complete` khi cả lần chạy
+   thành công; chạy lại dùng quyết định đã lưu nên cùng seed cho cùng cảnh báo/chỉ số (kể cả khi
+   không có key). Nếu baseline fallback thì mọi seed fallback đồng bộ.
 5. Ghép cảnh báo với đáp án: cùng `error_group` + cùng `iso3`/`year` (riêng lỗi khóa có fallback
    theo tên địa phương/năm; lỗi schema theo tên file; trùng khóa theo file + iso3 + year).
 6. Cảnh báo có sẵn trên dữ liệu sạch (baseline) bị loại khỏi TP/FP và báo cáo riêng.
@@ -173,7 +181,7 @@ Thêm ở tầng thiết kế:
 | Người duyệt | Tên, quyết định, lý do, `decision_source`, thời điểm UTC | `session_state.reviews` + `review_queue.csv` + audit |
 | Nhật ký | `load_sample`, `load_upload`, `detect`, `review`, `ai_explain`, `evaluation` | `data/audit.sqlite3`, chỉ ghi thêm, trigger chặn `UPDATE`/`DELETE` |
 | AI | Nguồn phát hiện (`ai`/`rule_fallback`), mapping (`ai`/`fallback`/`cache`), model, phiên bản prompt, số lô live/cache/recorded, lý do fallback | `ai_meta` trong kết quả, `reports/metrics.json → detector_sources`, caption giao diện |
-| Tái lập đánh giá | Quyết định AI theo hash lô cho baseline + seed 1–3, 101–105 | `reports/ai_decisions/*.json` (chỉ ghi `complete` khi cả lần chạy hợp lệ) |
+| Tái lập đánh giá | Quyết định AI theo hash lô cho baseline + seed 1–3, 101–105; chỉ ghi lô đã kiểm tra hợp lệ | `reports/ai_decisions/*.json` (chỉ `complete: true` khi cả lần chạy hợp lệ; quyết định đã lưu tái lập được offline) |
 
 `audit_suite()` tạo DB tạm, ghi sự kiện rồi thử `UPDATE`; kết quả hiện tại: 2 sự kiện,
 sửa bị chặn (`IntegrityError`), `ok = true`.
@@ -185,6 +193,8 @@ sửa bị chặn (`IntegrityError`), `ok = true`.
 python scripts/fetch_data.py --check
 
 # 2) Sinh lại toàn bộ chỉ số + báo cáo
+#    Lưu ý: trên data/raw/ pair1 hiện tại = 233 lô/lần chạy; chạy lạnh đủ 9 lần ≈ 2.097 lời gọi AI
+#    (tối đa 4 lô song song). Báo cáo đang commit là kết quả lịch sử 27/28 lô/lần chạy, rule_fallback.
 python scripts/run_eval.py
 
 # 3) Kiểm test
@@ -214,10 +224,15 @@ có sẵn), gắn nhãn để xác nhận chúng là lỗi thật của nguồn,
 - Cảnh báo có sẵn 3.104 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.
 - Chưa có dữ liệu cấp tỉnh/thành; mới thiết kế để thay bảng mã.
 - Chưa đánh giá tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.
-- Lần chạy đánh giá thật hiện tại dùng `rule_fallback` vì dịch vụ AI trả lỗi máy chủ
-  (`Lỗi AI (InternalServerError)`) khi xử lý lô baseline; nhánh AI được kiểm chứng bằng test mock
-  (điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái lập từ quyết định đã lưu).
-  Khi API xử lý được các lô ~20 dòng, chạy lại `scripts/run_eval.py` sẽ ghi quyết định AI vào
+- Báo cáo đánh giá thật đang commit là kết quả lịch sử: `rule_fallback` vì dịch vụ AI trả lỗi máy
+  chủ (`Lỗi AI (InternalServerError)`) khi xử lý lô baseline, với 27/28 lô/lần chạy (trước khi đổi
+  sang lô ~20 dòng). Nhánh AI được kiểm chứng bằng test mock (điều khiển
+  `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái lập từ quyết định đã lưu).
+- Chunking ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1; chạy lạnh lại toàn bộ
+  baseline + 8 seed cần khoảng 2.097 lời gọi AI (tối đa 4 lô song song), nên cần cân nhắc rate
+  limit/thời gian trước khi chạy. Khi API xử lý được các lô, lần chạy sẽ ghi quyết định hợp lệ vào
   `reports/ai_decisions/` và báo cáo tự cập nhật nguồn `ai`.
-- Khi một lần chạy AI lỗi giữa chừng, quyết định các lô trước được lưu nhưng file đánh dấu
-  `complete: false` và không dùng để tái lập; cả lần chạy đó fallback, không trộn.
+- Khi một lần chạy AI lỗi giữa chừng, chỉ quyết định các lô đã kiểm tra hợp lệ trước đó được lưu;
+  lô lỗi/không hợp lệ không bao giờ được cache, bản cache lỗi cũ bị xóa khi gặp, file đánh dấu
+  `complete: false` khi fallback, và cả lần chạy đó fallback, không trộn. Thiếu key ở giao diện
+  không dùng lại cache phát hiện cũ; quyết định đã lưu của bộ đánh giá vẫn tái lập được offline.

@@ -200,7 +200,9 @@ Số trên là kết quả bộ quy tắc dự phòng trên 4 CSV mẫu UI (cùn
 hiện tại trong `reports/metrics.json`). Nếu AI đang hoạt động và xử lý được lô, AI có thể phát hiện khác về số
 lượng/loại/mức độ; màn 3 sẽ ghi rõ nguồn phát hiện. Số "khóa ghép được" chỉ tính các dòng có khóa
 hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1. Với mẫu UI, AI chia lần lượt 4 lô/94 dòng
-(pair1) và 5 lô/155 dòng (pair2); thanh tiến trình hiển thị `Đã xử lý X/Y lô · Z/W dòng`.
+(pair1) và 5 lô/155 dòng (pair2); thanh tiến trình hiển thị `Đã xử lý X/Y lô · Z/W dòng` sau mỗi
+lô, tối đa 4 lô gửi song song. Thiếu key thì giao diện không dùng cache phát hiện cũ mà chạy bộ
+quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ số lô/dòng đã xử lý.
 
 ## 6. Checklist kiểm thử trên web
 
@@ -232,7 +234,9 @@ hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1. Với mẫ
 - **AI là bộ phận phát hiện, có dự phòng toàn lần chạy.** Có key: AI tự ánh xạ khi nạp file tải
   lên (header + 5 dòng mẫu) và tự chọn `rule_id`/mức độ từ dữ liệu đã ánh xạ. Không có key hoặc
   API lỗi/timeout/429/JSON hỏng/cảnh báo không hợp lệ: ánh xạ dùng từ đồng nghĩa, phát hiện dùng
-  toàn bộ bộ quy tắc. Không trộn cảnh báo AI và quy tắc trong một lần chạy; nguồn luôn hiển thị.
+  toàn bộ bộ quy tắc (không dùng lại cache phát hiện cũ khi thiếu key); phản hồi AI lỗi/không hợp
+  lệ không được cache, bản cache lỗi cũ bị xóa khi gặp. Không trộn cảnh báo AI và quy tắc trong một
+  lần chạy; nguồn luôn hiển thị.
   AI không sửa dữ liệu, không duyệt thay người; file có PII bị chặn trước khi gửi AI.
   Không có checkbox đồng ý gửi AI — bấm chạy sau khi xác nhận ánh xạ nghĩa là dữ liệu đã ánh xạ
   được gửi tới AI (giao diện ghi rõ).
@@ -250,11 +254,14 @@ hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1. Với mẫ
 
 ```powershell
 python scripts/fetch_data.py --check   # 4 snapshot khớp manifest
-python -m pytest -q                    # 48 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
-python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI
+python -m pytest -q                    # 59 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
+python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI (xem lưu ý số lời gọi AI)
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 ```
 
-Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 48 passed, báo cáo có 6 nhóm lỗi, an toàn 223/223,
-giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (lần chạy thật hiện tại `rule_fallback` vì
-dịch vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` ở baseline; lý do ghi trong báo cáo).
+Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 59 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
+223/223, giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (kết quả lịch sử 27/28 lô/lần
+chạy, `rule_fallback` vì dịch vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` ở baseline).
+Với chunking ~20 dòng hiện tại, pair1 trên `data/raw/` có 233 lô/lần chạy; chạy lạnh lại đủ baseline
++ 3 seed hiệu chỉnh + 5 seed đánh giá cần khoảng 2.097 lời gọi AI (tối đa 4 lô song song), nên chỉ
+chạy lại khi thực sự cần và cân nhắc rate limit.

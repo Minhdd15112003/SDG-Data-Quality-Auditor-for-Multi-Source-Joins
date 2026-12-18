@@ -236,8 +236,8 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>src/ai_detect.py</code></td>
-<td>AI phát hiện từ dữ liệu thô theo lô địa phương, schema JSON nghiêm ngặt, kiểm tra cảnh báo, lưu quyết định theo seed, fallback toàn lần chạy</td>
-<td><code>detect_with_ai</code>, <code>DecisionStore</code>, <code>_build_chunks</code>, <code>_build_payload</code>, <code>_validate_alerts</code></td>
+<td>AI phát hiện từ dữ liệu thô theo lô địa phương, schema JSON nghiêm ngặt, gọi tối đa 4 lô song song, kiểm tra cảnh báo, lưu quyết định theo seed, fallback toàn lần chạy</td>
+<td><code>detect_with_ai</code>, <code>DecisionStore</code>, <code>_build_chunks</code>, <code>_build_payload</code>, <code>_validate_alerts</code>, <code>CHUNK_MAX_WORKERS</code></td>
 </tr>
 <tr>
 <td><code>src/audit.py</code></td>
@@ -246,8 +246,8 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>src/ai.py</code></td>
-<td>Gọi AI (OpenAI-compatible), schema JSON, cache, dự phòng cho mapping/explain</td>
-<td><code>suggest_mapping</code>, <code>explain_alert</code>, <code>_call</code>, <code>api_config</code></td>
+<td>Gọi AI (OpenAI-compatible), schema JSON, cache atomic có khóa, dự phòng cho mapping/explain</td>
+<td><code>suggest_mapping</code>, <code>explain_alert</code>, <code>_call</code>, <code>api_config</code>, <code>_atomic_write_json</code></td>
 </tr>
 <tr>
 <td><code>src/inject.py</code></td>
@@ -266,7 +266,7 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 </tr>
 <tr>
 <td><code>scripts/build_samples.py</code></td>
-<td>Cắt 4 CSV mẫu UI từ snapshot đầy đủ: chọn quốc gia có mặt ở cả A/B, giữ trọn mọi năm, trải nhiều châu lục, trần 50/100 dòng mỗi file, ghi <code>data/samples/manifest.json</code></td>
+<td>Cắt 4 CSV mẫu UI từ snapshot đầy đủ: chọn quốc gia có mặt ở cả A/B, giữ trọn mọi năm, trải nhiều châu lục, trần 50/100 dòng mỗi file, ghi <code>data/samples/manifest.json</code> chỉ với trường mô tả mẫu</td>
 <td><code>build_samples</code>, <code>main</code></td>
 </tr>
 <tr>
@@ -298,8 +298,8 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
     O --> UI2[Màn 4: duyệt, xuất CSV]
     O --> A1A[audit.log_event]
 </div>
-<p>Thứ tự khi AI chạy: chia lô theo địa phương → gọi AI → kiểm tra toàn bộ cảnh báo → ghép → gắn
-cờ. Khi fallback, <code>rules.detect_all</code> giữ thứ tự schema → khóa → trùng khóa → kỳ → đơn vị → ghép →
+<p>Thứ tự khi AI chạy: chia lô theo địa phương → gửi tối đa 4 lô song song → kiểm tra toàn bộ cảnh
+báo → ghép → gắn cờ. Khi fallback, <code>rules.detect_all</code> giữ thứ tự schema → khóa → trùng khóa → kỳ → đơn vị → ghép →
 giá trị → gắn cờ.</p>
 <h2 id="5-hop-ong-du-lieu">5. Hợp đồng dữ liệu</h2>
 <h3 id="51-bang-chuan-hoa-mot-dong-mot-quan-sat">5.1 Bảng chuẩn hóa (một dòng = một quan sát)</h3>
@@ -384,10 +384,13 @@ giá trị → gắn cờ.</p>
 <p>Mỗi nguồn trong <code>data/raw/manifest.json</code> ghi: <code>source, url, params, fetched_at, file, sha256, rows,
 rows_fetched, entities, years, unit, dimension_values / aggregates_removed, unmapped_or_aggregate_codes /
 codes_not_in_country_list, rows_without_value</code>. Đây là bằng chứng "phiên bản hai nguồn" cho đánh giá.</p>
-<p><code>data/samples/manifest.json</code> có cùng cấu trúc <code>sources</code> nhưng trỏ file trong <code>data/samples/</code>, ghi
-<code>rows</code>, <code>entities</code>, <code>years</code>, <code>sha256</code>, <code>sample_of</code>, <code>sample_countries</code>, cùng mục <code>pairs</code> nêu quốc gia
-và trần dòng. <code>load.load_sample_pair</code> mặc định đọc manifest raw để eval/đánh giá dùng đủ dữ liệu;
-màn 1 của <code>app.py</code> truyền <code>SAMPLES_MANIFEST_PATH</code> để nạp mẫu UI đã cắt.</p>
+<p><code>data/samples/manifest.json</code> có <code>sources</code> cùng khóa nguồn nhưng chỉ giữ trường mô tả mẫu:
+<code>source, url, params, fetched_at, file, sha256, rows, entities, years, unit, pair, side, sample_of,
+sample_countries</code> (trỏ file trong <code>data/samples/</code>); không chép thống kê raw như <code>rows_fetched</code>,
+<code>dimension_values</code>, <code>aggregates_removed</code>… và mục <code>pairs</code> chỉ có <code>countries</code> + <code>max_rows_per_file</code>
+(không lặp <code>sides</code>, vì đã có <code>sources[*].pair/side/file/rows/sha256</code>). <code>load.load_sample_pair</code> mặc
+định đọc manifest raw để eval/đánh giá dùng đủ dữ liệu; màn 1 của <code>app.py</code> truyền
+<code>SAMPLES_MANIFEST_PATH</code> để nạp mẫu UI đã cắt.</p>
 <h2 id="6-cau-hinh">6. Cấu hình</h2>
 <p><code>config/rules.yaml</code> (v1.1.0):</p>
 <ul>
@@ -416,7 +419,12 @@ màn 1 của <code>app.py</code> truyền <code>SAMPLES_MANIFEST_PATH</code> đ�
 <li><code>src/evaluate.py</code> là nơi duy nhất ghép cảnh báo với đáp án. Nó gọi <code>detect_with_ai</code> với đúng bộ
   phát hiện dùng trên giao diện; quyết định AI lưu theo seed ở <code>reports/ai_decisions/seed_{seed}.json</code>
   (hash lô gồm payload, rules, model, prompt version) để lần chạy sau dùng lại không cần gọi API.
-  Baseline dùng <code>baseline.json</code>. Nếu baseline fallback thì mọi seed fallback đồng bộ để cùng nguồn.</li>
+  Chỉ các lô đã kiểm tra hợp lệ mới được ghi; file chỉ <code>complete</code> khi cả lần chạy thành công; quyết
+  định đã lưu vẫn tái lập được khi không có API key. Baseline dùng <code>baseline.json</code>. Nếu baseline
+  fallback thì mọi seed fallback đồng bộ để cùng nguồn. Trên <code>data/raw/</code> pair1, lô ~20 dòng chia
+  thành 233 lô/lần chạy; baseline + 3 seed hiệu chỉnh + 5 seed đánh giá cần khoảng 2.097 lời gọi AI
+  nếu chạy lạnh toàn bộ (tối đa 4 lô song song). Báo cáo đang commit là kết quả lịch sử (27/28
+  lô/lần chạy, <code>rule_fallback</code>), không phải số liệu của lần chạy lạnh 2.097 lời gọi.</li>
 <li>Test <code>test_detector_does_not_import_injection_or_ground_truth</code> chặn hồi quy cho cả <code>ai_detect.py</code>.</li>
 </ul>
 <p>Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu người dùng, vừa chạy trên dữ liệu tiêm lỗi.</p>
@@ -433,15 +441,22 @@ màn 1 của <code>app.py</code> truyền <code>SAMPLES_MANIFEST_PATH</code> đ�
     File tải lên được tự động gọi ngay sau khi nạp; lỗi/không key thì giữ gợi ý từ đồng nghĩa.</li>
 <li>Phát hiện: gửi dữ liệu đã ánh xạ theo lô địa phương (tối đa 10 địa phương / ~20 dòng A+B/lô;
     địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng, gồm cả hai nguồn, mọi năm trong khoảng
-    so sánh) + danh mục quy tắc/ngưỡng + bảng mã/tên quốc gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (<code>rule_id</code>,
-    <code>severity</code>, <code>side</code>, <code>rows</code>, <code>reason</code>); <code>iso3</code>/<code>year</code>/<code>source_file</code> hệ thống tự dựng.
-    Không temperature, <code>reasoning_effort="low"</code>, JSON schema strict với mọi property bắt buộc
-    và <code>additionalProperties: false</code>. Không có checkbox đồng ý gửi AI; giao diện ghi rõ.</li>
+    so sánh; gửi tối đa 4 lô song song bằng <code>ThreadPoolExecutor</code> và tổng hợp theo thứ tự lô)<ul>
+<li>danh mục quy tắc/ngưỡng + bảng mã/tên quốc gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (<code>rule_id</code>,
+<code>severity</code>, <code>side</code>, <code>rows</code>, <code>reason</code>); <code>iso3</code>/<code>year</code>/<code>source_file</code> hệ thống tự dựng.
+Không temperature, <code>reasoning_effort="low"</code>, JSON schema strict với mọi property bắt buộc
+và <code>additionalProperties: false</code>. Không có checkbox đồng ý gửi AI; giao diện ghi rõ.</li>
+</ul>
+</li>
 <li>Giải thích: chỉ gửi cảnh báo + bằng chứng.</li>
 <li>Thiếu key/lỗi/timeout/429/JSON hỏng/trả lời sai schema hoặc cảnh báo không hợp lệ → fallback
-    toàn lần chạy (ánh xạ: từ đồng nghĩa; phát hiện: bộ quy tắc; giải thích: mẫu tiếng Việt).</li>
-<li>Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; <code>src/ai.py._call</code> không retry
-    mặc định (<code>max_retries=0</code>) để lỗi/timeout không kéo dài.</li>
+    toàn lần chạy (ánh xạ: từ đồng nghĩa; phát hiện: bộ quy tắc; giải thích: mẫu tiếng Việt). Thiếu
+    key ở phát hiện không dùng lại cache phát hiện cũ; quyết định đã lưu của đánh giá vẫn tái lập
+    offline.</li>
+<li>Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; ghi atomic qua file tạm +
+    <code>os.replace</code>, có khóa luồng; chỉ lưu phản hồi AI đã kiểm tra hợp lệ, phản hồi lỗi/không hợp lệ
+    không được cache và bản cache lỗi cũ bị xóa khi gặp. <code>src/ai.py._call</code> không retry mặc định
+    (<code>max_retries=0</code>) để lỗi/timeout không kéo dài.</li>
 </ul>
 <h2 id="9-cay-thu-muc">9. Cây thư mục</h2>
 <pre><code class="language-text">app.py                     # 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh

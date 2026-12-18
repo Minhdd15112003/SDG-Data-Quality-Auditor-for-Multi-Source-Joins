@@ -17,9 +17,9 @@ from src import ai, audit, privacy  # noqa: E402
 from src.ai_detect import detect_with_ai  # noqa: E402
 from src.evaluate import run_all  # noqa: E402
 from src.load import (  # noqa: E402
-    CORE_ROLES, MAX_FILE_MB, ROLES, LoadError, MappingError, frame_from_mapping,
-    load_sample_pair, scan_upload, schema_issues_for, suggest_code_scheme,
-    suggest_mapping as synonym_suggest,
+    CORE_ROLES, MAX_FILE_MB, ROLES, SAMPLES_MANIFEST_PATH, LoadError, MappingError,
+    frame_from_mapping, load_sample_pair, scan_upload, schema_issues_for,
+    suggest_code_scheme, suggest_mapping as synonym_suggest,
 )
 from src.normalize import UNIT_UNKNOWN, normalize_frame  # noqa: E402
 from src.rules import explain_alert_rule, load_rules  # noqa: E402
@@ -168,7 +168,7 @@ def screen_load() -> None:
         pair_id = st.selectbox("Cặp dữ liệu", ["pair1", "pair2"])
         st.caption(_pair_label(pair_id))
         if st.button("Nạp cặp mẫu", type="primary"):
-            pair = load_sample_pair(pair_id, mapped=False)
+            pair = load_sample_pair(pair_id, mapped=False, manifest_path=SAMPLES_MANIFEST_PATH)
             side_meta = pair["meta"]["sides"]
             st.session_state.data = {
                 "kind": "sample", "pair_id": pair_id,
@@ -358,14 +358,52 @@ def screen_mapping() -> None:
                 unit_default=spec["unit"],
             )
             issues.extend(schema_issues_for(side.upper(), filename, spec["mapping"]))
-        spinner = ("Đang phát hiện lỗi bằng AI…" if ai.available()
+        use_ai = ai.available()
+        spinner = ("Đang phát hiện lỗi bằng AI…" if use_ai
                    else "Đang chạy bộ quy tắc dự phòng…")
+        progress_view = st.progress(0.0, text="Chuẩn bị phát hiện lỗi…")
+        progress_state = {
+            "done_chunks": 0, "total_chunks": 0, "done_rows": 0, "total_rows": 0,
+        }
+
+        def on_progress(done_chunks, total_chunks, done_rows, total_rows) -> None:
+            progress_state.update(
+                done_chunks=done_chunks, total_chunks=total_chunks,
+                done_rows=done_rows, total_rows=total_rows,
+            )
+            progress_view.progress(
+                done_chunks / total_chunks if total_chunks else 1.0,
+                text=f"Đã xử lý {done_chunks}/{total_chunks} lô · {done_rows}/{total_rows} dòng",
+            )
+
         with st.spinner(spinner):
             result = detect_with_ai(
                 frames["a"], frames["b"], RULES,
                 raw_a=raw_frames["a"], raw_b=raw_frames["b"],
                 mapping_confirmed=True, schema_issues=issues,
+                on_progress=on_progress,
             )
+        if result.get("detector_source") != "ai":
+            state = progress_state
+            if not use_ai:
+                progress_view.progress(
+                    1.0,
+                    text=(f"Bộ quy tắc dự phòng xử lý toàn bộ dữ liệu "
+                          f"({state['total_rows']} dòng; không gọi AI)."),
+                )
+            elif state["done_chunks"]:
+                progress_view.progress(
+                    state["done_chunks"] / state["total_chunks"] if state["total_chunks"] else 1.0,
+                    text=(f"Đã xử lý {state['done_chunks']}/{state['total_chunks']} lô · "
+                          f"{state['done_rows']}/{state['total_rows']} dòng; "
+                          "AI lỗi → chuyển quy tắc dự phòng."),
+                )
+            else:
+                progress_view.progress(
+                    0.0,
+                    text=(f"AI lỗi trước lô đầu tiên (0/{state['total_chunks']} lô) "
+                          "→ chuyển quy tắc dự phòng."),
+                )
         st.session_state.result = result
         st.session_state.normalized = frames
         st.session_state.raw = raw_frames

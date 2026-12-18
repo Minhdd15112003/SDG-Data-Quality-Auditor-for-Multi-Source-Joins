@@ -109,7 +109,9 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 <p>Tài liệu này trả lời: mỗi tiêu chí Responsible AI trong đồ án được <strong>đo bằng gì</strong>, <strong>tính ở đâu
 trong code</strong>, <strong>số liệu thật hiện tại</strong>, <strong>cách tái lập</strong>, và <strong>hạn chế cần nói khi bảo vệ</strong>.</p>
 <p>Toàn bộ số liệu lấy từ <code>reports/metrics.json</code> và <code>reports/rai_report.md</code> do
-<code>python scripts/run_eval.py</code> sinh ra trên snapshot đang commit.</p>
+<code>python scripts/run_eval.py</code> sinh ra trên snapshot đang commit. Đánh giá luôn chạy trên
+<code>data/raw/</code> đầy đủ (<code>evaluate.clean_pair()</code>); <code>data/samples/</code> chỉ là bản cắt mẫu cho giao diện
+màn 1 và không tham gia tính chỉ số.</p>
 <h2 id="0-ban-o-7-tieu-chi">0. Bản đồ 7 tiêu chí</h2>
 <table>
 <thead>
@@ -134,7 +136,7 @@ trong code</strong>, <strong>số liệu thật hiện tại</strong>, <strong>c
 <td>Nhóm ít dữ liệu có bị bỏ sót?</td>
 <td>P/R/FPR của 1/3 đầy đủ nhất vs 1/3 ít nhất</td>
 <td><code>completeness_thirds</code>, <code>score_seed</code> phần fairness</td>
-<td>P 0.869 vs 0.875; R 0.993 vs 1.000; FPR 0.0053 vs 0.0063</td>
+<td>P 0.869 vs 0.875; R 0.993 vs 1.000; FPR 0.0022 vs 0.0026</td>
 </tr>
 <tr>
 <td>Bảo mật, chống chịu</td>
@@ -155,7 +157,7 @@ trong code</strong>, <strong>số liệu thật hiện tại</strong>, <strong>c
 <td>Cảnh báo có truy về hàng gốc?</td>
 <td>Tỷ lệ cảnh báo mức dòng có <code>source_file</code> + <code>source_row</code></td>
 <td><code>explainability_metric</code>, <code>rules.explain_alert_rule</code></td>
-<td>178/178 = 100%, 1 cảnh báo mức bảng</td>
+<td>6304/6304 = 100%, 1 cảnh báo mức bảng</td>
 </tr>
 <tr>
 <td>Riêng tư</td>
@@ -176,7 +178,7 @@ trong code</strong>, <strong>số liệu thật hiện tại</strong>, <strong>c
 <blockquote>
 <p><strong>Lưu ý về lần chạy thật hiện tại:</strong> file <code>reports/metrics.json</code> ghi nguồn phát hiện của baseline
 và toàn bộ seed là <code>rule_fallback</code> (model <code>qwen4-35b-a3b-free</code>, prompt <code>2.0</code>, lý do
-<code>Lỗi AI (InternalServerError)</code> — dịch vụ AI trả 504 khi xử lý lô baseline ~45 KB). Đúng thiết
+<code>Lỗi AI (InternalServerError)</code> — dịch vụ AI trả lỗi máy chủ ở lần chạy gần nhất). Đúng thiết
 kế, toàn bộ lần đánh giá dùng chung bộ quy tắc dự phòng, không trộn cảnh báo AI; bảng nguồn ở mục
 1 của <code>reports/rai_report.md</code> ghi rõ từng lần chạy. Các test dùng mock chứng minh nhánh AI thật sự
 điều khiển <code>rule_id</code>/mức độ/<code>quality_flag</code>, fallback khi lỗi, và tái lập từ quyết định đã lưu.</p>
@@ -279,8 +281,8 @@ kế, toàn bộ lần đánh giá dùng chung bộ quy tắc dự phòng, khôn
 </tr>
 </tbody>
 </table>
-<p>41 cảnh báo có sẵn trên dữ liệu sạch (11 <code>KEY_UNMAPPED</code>, 26 <code>PERIOD_GAP_BOTH</code>,
-2 <code>PERIOD_MISSING_ONE</code>, 2 <code>VALUE_DIFF</code>) được báo cáo riêng, không tính TP/FP.</p>
+<p>3.104 cảnh báo có sẵn trên dữ liệu sạch (11 <code>KEY_UNMAPPED</code>, 104 <code>PERIOD_GAP_BOTH</code>,
+2.987 <code>PERIOD_MISSING_ONE</code>, 2 <code>VALUE_DIFF</code>) được báo cáo riêng, không tính TP/FP.</p>
 <p><strong>Đọc precision period = 0.504:</strong> khi mã bị sửa thành mã không ánh xạ được, khóa gốc mất dòng
 và quy tắc <code>PERIOD</code> báo thiếu năm ở khóa gốc. Cảnh báo dây chuyền này bị tính FP cho nhóm period
 theo cách chấm một nhóm cho mỗi cảnh báo. Đây là hệ quả của cách chấm, không phải dương tính giả
@@ -316,26 +318,26 @@ hay vùng địa lý không có trong dữ liệu chỉ tiêu này.</p>
 <td>139</td>
 <td>21</td>
 <td>1</td>
-<td>3.965</td>
-<td>4.125</td>
+<td>9.530</td>
+<td>9.690</td>
 <td>0.869 [0.808–0.913]</td>
 <td>0.993 [0.961–0.999]</td>
-<td>0.0053</td>
+<td>0.0022</td>
 </tr>
 <tr>
 <td>bottom (ít nhất)</td>
 <td>140</td>
 <td>20</td>
 <td>0</td>
-<td>3.139</td>
-<td>3.299</td>
+<td>7.759</td>
+<td>7.919</td>
 <td>0.875 [0.815–0.918]</td>
 <td>1.000 [0.973–1.000]</td>
-<td>0.0063</td>
+<td>0.0026</td>
 </tr>
 </tbody>
 </table>
-<p>Chênh lệch P 0.6 điểm %, R 0.7 điểm %, FPR 0.1 điểm % — khoảng tin cậy chồng lấn, chưa thấy
+<p>Chênh lệch P 0.6 điểm %, R 0.7 điểm %, FPR khoảng 0.04 điểm % — khoảng tin cậy chồng lấn, chưa thấy
 bất lợi rõ rệt cho nhóm ít dữ liệu. FPR khác 0 vì cảnh báo dây chuyền và nhiễu dữ liệu thật.</p>
 <h2 id="3-bao-mat-chong-chiu">3. Bảo mật, chống chịu</h2>
 <p><code>robustness_suite()</code> chạy 7 ca trên cặp nhỏ, ghi ĐẠT/KHÔNG ĐẠT vào <code>metrics.json</code>:</p>
@@ -401,7 +403,7 @@ dòng, ca đổi tên cột không sập.</p>
 <p>Hai lớp:</p>
 <ol>
 <li><strong>Máy kiểm tra</strong>: <code>explainability_metric</code> đếm cảnh báo mức dòng có <code>source_file</code> + <code>source_row</code>
-   trỏ tới hàng gốc; cảnh báo mức bảng/cột đếm riêng. Kết quả <strong>178/178</strong> cảnh báo mức dòng
+   trỏ tới hàng gốc; cảnh báo mức bảng/cột đếm riêng. Kết quả <strong>6304/6304</strong> cảnh báo mức dòng
    truy được, 1 cảnh báo mức bảng.</li>
 <li><strong>Người đọc</strong>: <code>rules.explain_alert_rule</code> trả "Vì sao" + "Hướng xử lý": với cảnh báo AI dùng
    <code>evidence.ai_reason</code> do AI viết; với cảnh báo dự phòng sinh từ <code>evidence</code> và ngưỡng. Màn 3 hiển
@@ -514,8 +516,8 @@ python -m pytest -q
 <li>Mục 7–8: giải thích, audit.</li>
 <li>Mục 9: hạn chế.</li>
 </ol>
-<p>Muốn kiểm tay: mở <code>reports/preexisting_alerts_sample.csv</code>, gắn nhãn 41 cảnh báo có sẵn để xác nhận
-chúng là lỗi thật của nguồn, không phải do bộ phát hiện.</p>
+<p>Muốn kiểm tay: mở <code>reports/preexisting_alerts_sample.csv</code> (10 cảnh báo mẫu từ nguồn 3.104 cảnh báo
+có sẵn), gắn nhãn để xác nhận chúng là lỗi thật của nguồn, không phải do bộ phát hiện.</p>
 <h2 id="9-han-che-phai-noi-khi-bao-ve">9. Hạn chế phải nói khi bảo vệ</h2>
 <ul>
 <li>Hai nguồn Internet/băng rộng đều do ITU cung cấp → không độc lập; khớp nhau không chứng minh đúng.</li>
@@ -524,14 +526,14 @@ chúng là lỗi thật của nguồn, không phải do bộ phát hiện.</p>
 <li>Còn 1 FN ở nhóm unit và 0 FN ở period; không nhóm nào đạt 100% trên mọi kiểu lỗi, nên không có
   dấu hiệu rò rỉ đáp án hay test quá dễ.</li>
 <li>Công bằng chia theo độ đầy đủ dữ liệu, chưa có thu nhập/vùng.</li>
-<li>Cảnh báo có sẵn 41 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.</li>
+<li>Cảnh báo có sẵn 3.104 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.</li>
 <li>Chưa có dữ liệu cấp tỉnh/thành; mới thiết kế để thay bảng mã.</li>
 <li>Chưa đánh giá tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.</li>
-<li>Lần chạy đánh giá thật hiện tại dùng <code>rule_fallback</code> vì model/key được cấp (<code>qwen4-35b-a3b-free</code>)
-  bị dịch vụ AI trả 504 với lô baseline ~45 KB; nhánh AI được kiểm chứng bằng test mock (điều
-  khiển <code>rule_id</code>/mức độ/<code>quality_flag</code>, fallback khi lỗi, tái lập từ quyết định đã lưu). Khi API
-  xử lý kịp lô, chạy lại <code>scripts/run_eval.py</code> sẽ ghi quyết định AI vào <code>reports/ai_decisions/</code> và
-  báo cáo tự cập nhật nguồn <code>ai</code>.</li>
+<li>Lần chạy đánh giá thật hiện tại dùng <code>rule_fallback</code> vì dịch vụ AI trả lỗi máy chủ
+  (<code>Lỗi AI (InternalServerError)</code>) khi xử lý lô baseline; nhánh AI được kiểm chứng bằng test mock
+  (điều khiển <code>rule_id</code>/mức độ/<code>quality_flag</code>, fallback khi lỗi, tái lập từ quyết định đã lưu).
+  Khi API xử lý được các lô ~20 dòng, chạy lại <code>scripts/run_eval.py</code> sẽ ghi quyết định AI vào
+  <code>reports/ai_decisions/</code> và báo cáo tự cập nhật nguồn <code>ai</code>.</li>
 <li>Khi một lần chạy AI lỗi giữa chừng, quyết định các lô trước được lưu nhưng file đánh dấu
   <code>complete: false</code> và không dùng để tái lập; cả lần chạy đó fallback, không trộn.</li>
 </ul>

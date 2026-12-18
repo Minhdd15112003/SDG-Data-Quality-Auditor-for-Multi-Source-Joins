@@ -17,6 +17,7 @@ from src.privacy import assert_safe
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "sources.yaml"
 MANIFEST_PATH = ROOT / "data" / "raw" / "manifest.json"
+SAMPLES_MANIFEST_PATH = ROOT / "data" / "samples" / "manifest.json"
 MAX_FILE_MB = 20
 
 ROLES = ["entity_code", "entity_name", "year", "value", "indicator", "dimensions", "unit"]
@@ -182,12 +183,14 @@ def frame_from_mapping(
     return out[RAW_COLUMNS]
 
 
-def load_sample_pair(pair_id: str, *, mapped: bool = True) -> dict:
+def load_sample_pair(
+    pair_id: str, *, mapped: bool = True, manifest_path: Path = MANIFEST_PATH,
+) -> dict:
     cfg = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
     if pair_id not in cfg["pairs"]:
         raise LoadError(f"Không có cặp mẫu '{pair_id}'.")
     pair = cfg["pairs"][pair_id]
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     frames = {}
     meta = {"pair_id": pair_id, "label": pair["label_vi"], "indicator": pair["indicator"], "sides": {}}
     for side in ("a", "b"):

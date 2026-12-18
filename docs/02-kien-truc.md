@@ -55,6 +55,7 @@ flowchart TB
 
     subgraph DATA["Dữ liệu"]
         RAW[data/raw/*.csv + manifest.json]
+        SAMPLE[data/samples/*.csv + manifest.json]
         REP[reports/rai_report.md + metrics.json + ai_decisions/]
         DB[data/audit.sqlite3]
     end
@@ -72,6 +73,7 @@ flowchart TB
     S5 --> EV
     LOAD --> SRC
     LOAD --> RAW
+    LOAD --> SAMPLE
     RULES --> RUL
     DETECT --> RUL
     EV --> INJECT
@@ -89,7 +91,7 @@ flowchart TB
 | File | Trách nhiệm | Hàm/đối tượng chính |
 | --- | --- | --- |
 | `app.py` | 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh, giữ session state, gọi lõi, không chứa logic phát hiện | `screen_load`, `screen_mapping`, `screen_results`, `screen_review`, `screen_evaluation`, `screen_docs` |
-| `src/load.py` | Đọc CSV, giới hạn dung lượng, dò encoding, gợi ý ánh xạ + mã, kiểm tra vai trò thiếu, nạp cặp mẫu, tính SHA | `read_csv_bytes`, `scan_upload`, `suggest_mapping`, `suggest_code_scheme`, `missing_roles`, `schema_issues_for`, `frame_from_mapping`, `load_sample_pair` |
+| `src/load.py` | Đọc CSV, giới hạn dung lượng, dò encoding, gợi ý ánh xạ + mã, kiểm tra vai trò thiếu, nạp cặp mẫu UI (`data/samples/`) hoặc raw đầy đủ cho eval, tính SHA | `read_csv_bytes`, `scan_upload`, `suggest_mapping`, `suggest_code_scheme`, `missing_roles`, `schema_issues_for`, `frame_from_mapping`, `load_sample_pair`, `SAMPLES_MANIFEST_PATH` |
 | `src/privacy.py` | Quét PII, từ chối dữ liệu cá nhân, xuất CSV an toàn (kể cả `decision_source`) | `scan_dataframe`, `assert_safe`, `safe_export` |
 | `src/keys.py` | Chuẩn hóa mã M49/ISO2/ISO3, tên → ISO3, ghi chú định dạng | `normalize_code`, `m49_to_iso3`, `iso3_from_name` |
 | `src/normalize.py` | Parse số/năm/chiều, tạo schema chuẩn, đơn vị mặc định | `normalize_frame`, `parse_number`, `parse_year` |
@@ -101,7 +103,8 @@ flowchart TB
 | `src/inject.py` | Sinh bản sao lỗi có đáp án cho 12 kiểu lỗi + 3 bẫy | `inject_pair`, `write_injected`, `ERROR_GROUPS` |
 | `src/evaluate.py` | Chấm điểm, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, dùng nhóm lỗi từ config, báo cáo nguồn phát hiện | `run_all`, `run_seed`, `score_seed`, `aggregate`, `render_report`, `_rule_groups` |
 | `scripts/fetch_data.py` | Tải UN/WB, chuẩn hóa, ghi snapshot + manifest, `--check` offline | `main`, `fetch_un`, `fetch_world_bank` |
-| `scripts/run_eval.py` | Chạy đánh giá end-to-end, in tóm tắt | `main` |
+| `scripts/build_samples.py` | Cắt 4 CSV mẫu UI từ snapshot đầy đủ: chọn quốc gia có mặt ở cả A/B, giữ trọn mọi năm, trải nhiều châu lục, trần 50/100 dòng mỗi file, ghi `data/samples/manifest.json` | `build_samples`, `main` |
+| `scripts/run_eval.py` | Chạy đánh giá end-to-end trên `data/raw/`, in tóm tắt | `main` |
 
 ## 4. Pipeline xử lý một lần kiểm tra
 
@@ -175,11 +178,16 @@ Cảnh báo fallback có `decision_source: "rule_fallback"`; cảnh báo AI có 
 `ai_reason`, `ai_model`, `ai_prompt_version`, danh sách hàng gốc. Mức độ trong cảnh báo điều khiển
 `quality_flag` trên bảng ghép.
 
-### 5.3 Manifest (`data/raw/manifest.json`)
+### 5.3 Manifest (`data/raw/manifest.json` và `data/samples/manifest.json`)
 
-Mỗi nguồn ghi: `source, url, params, fetched_at, file, sha256, rows, rows_fetched, entities,
-years, unit, dimension_values / aggregates_removed, unmapped_or_aggregate_codes /
-codes_not_in_country_list, rows_without_value`. Đây là bằng chứng "phiên bản hai nguồn".
+Mỗi nguồn trong `data/raw/manifest.json` ghi: `source, url, params, fetched_at, file, sha256, rows,
+rows_fetched, entities, years, unit, dimension_values / aggregates_removed, unmapped_or_aggregate_codes /
+codes_not_in_country_list, rows_without_value`. Đây là bằng chứng "phiên bản hai nguồn" cho đánh giá.
+
+`data/samples/manifest.json` có cùng cấu trúc `sources` nhưng trỏ file trong `data/samples/`, ghi
+`rows`, `entities`, `years`, `sha256`, `sample_of`, `sample_countries`, cùng mục `pairs` nêu quốc gia
+và trần dòng. `load.load_sample_pair` mặc định đọc manifest raw để eval/đánh giá dùng đủ dữ liệu;
+màn 1 của `app.py` truyền `SAMPLES_MANIFEST_PATH` để nạp mẫu UI đã cắt.
 
 ## 6. Cấu hình
 
@@ -226,9 +234,9 @@ Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu ngư�
 - **AI**:
   - Ánh xạ: gửi header + tối đa 5 dòng mẫu, schema JSON có `code_scheme`; gợi ý cột phải tồn tại.
     File tải lên được tự động gọi ngay sau khi nạp; lỗi/không key thì giữ gợi ý từ đồng nghĩa.
-  - Phát hiện: gửi dữ liệu đã ánh xạ theo lô địa phương (tối đa 10 địa phương / ~300 dòng/lô,
-    gồm cả hai nguồn, mọi năm trong khoảng so sánh) + danh mục quy tắc/ngưỡng + bảng mã/tên quốc
-    gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (`rule_id`,
+  - Phát hiện: gửi dữ liệu đã ánh xạ theo lô địa phương (tối đa 10 địa phương / ~20 dòng A+B/lô;
+    địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng, gồm cả hai nguồn, mọi năm trong khoảng
+    so sánh) + danh mục quy tắc/ngưỡng + bảng mã/tên quốc gia chỉ của các địa phương trong lô. AI chỉ trả các trường phải quyết định (`rule_id`,
     `severity`, `side`, `rows`, `reason`); `iso3`/`year`/`source_file` hệ thống tự dựng.
     Không temperature, `reasoning_effort="low"`, JSON schema strict với mọi property bắt buộc
     và `additionalProperties: false`. Không có checkbox đồng ý gửi AI; giao diện ghi rõ.
@@ -259,9 +267,11 @@ config/
   rules.yaml               # ngưỡng, mức độ, nhãn, version
 scripts/
   fetch_data.py            # tải + snapshot + manifest
-  run_eval.py              # sinh báo cáo
+  build_samples.py         # cắt 4 CSV mẫu UI vào data/samples/
+  run_eval.py              # sinh báo cáo trên data/raw/
 data/
-  raw/                     # 4 CSV + manifest.json (commit kèm repo)
+  raw/                     # 4 CSV đầy đủ + manifest.json (nguồn cho đánh giá)
+  samples/                 # 4 CSV mẫu UI đã cắt + manifest.json (nguồn cho màn 1)
   eval/                    # sinh khi chạy, không commit
 reports/                   # metrics.json, rai_report.md, mẫu cảnh báo, ai_decisions/
 static/                    # web tĩnh sinh từ docs/, phục vụ tại /app/static/
@@ -274,7 +284,8 @@ docs/                      # tài liệu này
 - Python 3.11+ (đã chạy với 3.14.3), thư viện: `pandas`, `streamlit`, `pyyaml`, `pycountry`,
   `requests`, `python-dotenv`, `openai`, `pytest`; `markdown` chỉ dùng để build web tĩnh.
 - Lệnh: `streamlit run app.py`, `python scripts/fetch_data.py --check`,
-  `python scripts/run_eval.py`, `python -m pytest -q`, `python scripts/build_docs.py`.
+  `python scripts/build_samples.py`, `python scripts/run_eval.py`, `python -m pytest -q`,
+  `python scripts/build_docs.py`.
 - Không cần mạng để demo: snapshot đã commit; AI không bắt buộc. Màn 6 cần
   `static/index.html` (đã commit) và `.streamlit/config.toml` bật `server.enableStaticServing`.
   Chạy Streamlit từ thư mục gốc để đọc được cấu hình này.

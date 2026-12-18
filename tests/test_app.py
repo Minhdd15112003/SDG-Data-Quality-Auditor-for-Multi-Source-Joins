@@ -57,6 +57,10 @@ def test_sample_load_auto_maps_without_ai_consent(monkeypatch) -> None:
     run_button = next(b for b in at.button if "Chạy kiểm tra chất lượng" in b.label)
     run_button.click().run()
     assert not at.exception
+    # Không có key: vẫn hiện thanh tiến trình hoàn tất bằng bộ quy tắc dự phòng.
+    assert at.progress[0].value == 100
+    assert "94 dòng" in at.progress[0].text
+    assert "không gọi AI" in at.progress[0].text
 
     at.sidebar.radio[0].set_value("3. Kết quả").run()
     assert not at.exception

@@ -22,6 +22,11 @@ AI không sửa dữ liệu và không duyệt thay người.
 - M49 được đệm đủ 3 chữ số (`004`) trước khi đổi sang ISO3 bằng `pycountry`. Mã không ánh xạ (chủ yếu là tổng hợp khu vực/thế giới) bị loại khỏi phép ghép và ghi vào manifest.
 - Phía World Bank, các mục có `region.value = "Aggregates"` và dòng không có ISO3 bị loại.
 - Dòng World Bank có `value = null` vẫn giữ trong CSV raw và được coi là thiếu khi kiểm tra kỳ.
+- `data/raw/` là snapshot đầy đủ (5.080 / 2.387 / 4.424 / 2.387 hàng) dùng cho đánh giá
+  Responsible AI. `data/samples/` là bản cắt mẫu cho giao diện màn 1 do `scripts/build_samples.py`
+  sinh ra: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, pair1
+  (BLR/TLS/SDN/CUW) 50/44 dòng, pair2 (NGA/ARG/IND/UKR/PLW) 100/55 dòng, kèm
+  `data/samples/manifest.json` riêng.
 
 ### Hai nguồn không độc lập
 
@@ -74,7 +79,10 @@ python scripts/fetch_data.py
 # Chỉ kiểm tra snapshot + SHA-256, không cần mạng
 python scripts/fetch_data.py --check
 
-# Sinh lại báo cáo Responsible AI
+# Sinh lại 4 CSV mẫu UI trong data/samples/ từ data/raw/
+python scripts/build_samples.py
+
+# Sinh lại báo cáo Responsible AI trên data/raw/
 python scripts/run_eval.py
 
 # Chạy test
@@ -83,7 +91,8 @@ python -m pytest -q
 
 Snapshot trong `data/raw/` được commit kèm repo để demo không cần mạng. `data/raw/manifest.json`
 ghi URL, tham số, thời điểm tải, SHA-256, số hàng, giá trị thực tế của các chiều phân tổ, mã
-không ánh xạ và tổng hợp đã loại.
+không ánh xạ và tổng hợp đã loại. `data/samples/manifest.json` ghi quốc gia, trần dòng và SHA-256
+của 4 CSV mẫu UI (`data/samples/`).
 
 ## Tài liệu chi tiết
 
@@ -103,12 +112,14 @@ Bản web tĩnh của các tài liệu: mở `static/index.html`, hoặc sinh l�
 
 ## Giao diện 6 màn hình
 
-1. **Nạp dữ liệu** — chọn cặp mẫu hoặc tải hai CSV; hiện số hàng, SHA-256, kết quả quét riêng tư.
-   File có email/số điện thoại/tên người bị từ chối trước khi xử lý. Ngay sau khi nạp, hệ thống tự
+1. **Nạp dữ liệu** — chọn cặp mẫu UI (`data/samples/`) hoặc tải hai CSV; hiện số hàng, SHA-256,
+   kết quả quét riêng tư. File có email/số điện thoại/tên người bị từ chối trước khi xử lý. Ngay sau khi nạp, hệ thống tự
    gợi ý ánh xạ cột (file tải lên gọi AI với header + tối đa 5 dòng mẫu; lỗi AI giữ mặc định để sửa tay).
 2. **Ánh xạ cột và đơn vị** — hiện gợi ý ban đầu, cho phép sửa 7 vai trò, kiểu mã, đơn vị
    và bấm gợi ý AI lại. Kiểm tra trên toàn bộ năm có trong file. Không có checkbox đồng ý gửi AI: ứng dụng ghi rõ dữ liệu đã ánh xạ sẽ được
-   gửi tới AI khi chạy; người dùng vẫn phải tích xác nhận ánh xạ trước khi bấm chạy.
+   gửi tới AI khi chạy; người dùng vẫn phải tích xác nhận ánh xạ trước khi bấm chạy. Khi chạy,
+   thanh tiến trình hiện `Đã xử lý X/Y lô · Z/W dòng` (tối đa ~20 dòng A+B mỗi lô AI; địa phương
+   nhiều hơn 20 dòng nằm trọn trong lô riêng); fallback giữ rõ trạng thái nguồn.
 3. **Kết quả** — hiện rõ nguồn phát hiện (AI kèm model/prompt/số lô, hoặc quy tắc dự phòng kèm lý do);
    thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; bảng cảnh báo có cột `nguon` và `ly_do`;
    mở cảnh báo thấy lý do của AI (hoặc quy tắc dự phòng) + hướng xử lý, hàng gốc hai nguồn, ngưỡng,
@@ -154,8 +165,9 @@ các hàng gốc; mức độ do AI chọn điều khiển `quality_flag`, việ
 
 Sinh bởi `python scripts/run_eval.py`, xem đầy đủ tại `reports/rai_report.md` và `reports/metrics.json`.
 Seed hiệu chỉnh 1–3; seed đánh giá 101–105. **Nguồn phát hiện của lần chạy hiện tại: `rule_fallback`
-cho baseline và toàn bộ seed** (model `qwen4-35b-a3b-free`, prompt `2.0`; dịch vụ AI trả 504 khi
-xử lý lô baseline ~45 KB nên hệ thống fallback đồng bộ, không trộn cảnh báo AI). Bảng nguồn theo
+cho baseline và toàn bộ seed** (model `qwen4-35b-a3b-free`, prompt `2.0`; lần chạy gần nhất dịch
+vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` nên hệ thống fallback đồng bộ, không trộn
+cảnh báo AI). Bảng nguồn theo
 từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô, chạy lại sẽ ghi quyết định AI vào
 `reports/ai_decisions/` và báo cáo tự cập nhật nguồn `ai`; các test mock kiểm chứng nhánh AI
 (`rule_id`/mức độ/`quality_flag`, fallback, tái lập từ quyết định đã lưu).
@@ -170,11 +182,11 @@ từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô, ch
 | format | 30 | 0 | 0 | 1.000 | 1.000 |
 
 - Công bằng (nhóm đầy đủ dữ liệu cao nhất/thấp nhất): precision 0.869/0.875, recall 0.993/1.000,
-  FPR 0.005/0.006; số khóa 4.125/3.299.
+  FPR 0.002/0.003; số khóa 9.690/7.919.
 - An toàn: gắn cờ đủ **223/223** địa phương thiếu số liệu (100%).
-- Giải thích: **126/126** cảnh báo mức dòng truy được về `source_file` + `source_row`.
-- 41 cảnh báo có sẵn trên dữ liệu sạch được báo cáo riêng, không tính TP/FP
-  (`reports/preexisting_alerts_sample.csv`); phần lớn là khoảng trống năm mà cả hai nguồn đều thiếu.
+- Giải thích: **6304/6304** cảnh báo mức dòng truy được về `source_file` + `source_row`.
+- 3.104 cảnh báo có sẵn trên dữ liệu sạch được báo cáo riêng, không tính TP/FP
+  (`reports/preexisting_alerts_sample.csv` là mẫu 10 cảnh báo); phần lớn là khoảng trống năm mà cả hai nguồn đều thiếu.
 - **Đọc precision của period:** khi mã bị sửa thành mã không ánh xạ được, quy tắc `PERIOD` cũng báo
   thiếu năm ở khóa gốc; cảnh báo dây chuyền này bị tính FP cho period theo cách chấm một-nhóm.
   Đây là lý do precision period thấp hơn hẳn, không phải dương tính giả trên dữ liệu sạch.
@@ -186,7 +198,8 @@ từng seed nằm ở mục 1 của báo cáo. Khi API xử lý được lô, ch
 - File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người trước khi phân tích;
   phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.
 - Khi ánh xạ: chỉ gửi tên cột và tối đa 5 dòng mẫu tới AI; cột gợi ý phải tồn tại trong file.
-  Khi phát hiện: dữ liệu đã ánh xạ (giữ nguyên giá trị gốc, theo lô địa phương) được gửi tới AI;
+  Khi phát hiện: dữ liệu đã ánh xạ (giữ nguyên giá trị gốc, theo lô địa phương tối đa ~20 dòng
+  A+B/lô; địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng) được gửi tới AI;
   không có bước xác nhận gửi AI riêng, nhưng người dùng phải xác nhận ánh xạ trước khi chạy.
   Khi giải thích: chỉ gửi cảnh báo và bằng chứng.
 - AI không sửa/xóa dữ liệu và không duyệt thay người; AI chỉ trả `rule_id`, mức độ, `side`,
@@ -219,9 +232,13 @@ config/
   rules.yaml           # ngưỡng + mức độ + version
 scripts/
   fetch_data.py        # tải và tạo snapshot
-  run_eval.py          # sinh báo cáo Responsible AI
-data/raw/              # snapshot CSV + manifest
-data/eval/             # bản sao tiêm lỗi theo seed
+  build_samples.py     # cắt 4 CSV mẫu UI vào data/samples/
+  run_eval.py          # sinh báo cáo Responsible AI trên data/raw/
+  build_docs.py        # sinh web tĩnh trong static/
+data/
+  raw/                 # snapshot đầy đủ + manifest (đánh giá)
+  samples/             # 4 CSV mẫu UI + manifest (màn 1)
+  eval/                # sinh khi chạy, không commit
 reports/               # rai_report.md, metrics.json, mẫu cảnh báo, ai_decisions/
 tests/                 # quy tắc, tiêm lỗi, AI/fallback, app, fetch
 docs/                  # chức năng + demo, kiến trúc, user flow, Responsible AI
@@ -233,7 +250,7 @@ docs/                  # chức năng + demo, kiến trúc, user flow, Responsib
 - Hai nguồn Internet/băng rộng cùng do ITU cung cấp nên không độc lập.
 - Bộ tiêm lỗi chỉ dựa trên cặp 1 và các kiểu lỗi tổng hợp; chưa bao phủ lỗi ngữ nghĩa của chỉ tiêu.
 - AI có thể bỏ sót/báo nhầm; lỗi API hoặc cảnh báo không hợp lệ khiến cả lần chạy dùng quy tắc dự
-  phòng. Nếu model/key hiện tại không xử lý kịp lô lớn, báo cáo ghi rõ `rule_fallback` và lý do.
+  phòng. Nếu model/key hiện tại không xử lý được, báo cáo ghi rõ `rule_fallback` và lý do.
 - Nhóm công bằng chia theo độ đầy đủ dữ liệu, không theo thu nhập hay vùng địa lý.
 - Một số cảnh báo có sẵn (ví dụ mã WB không phải ISO3) vẫn tồn tại trong dữ liệu nguồn.
 - Chưa có dữ liệu cấp tỉnh/thành; bảng mã địa phương tách riêng để thay thế sau.

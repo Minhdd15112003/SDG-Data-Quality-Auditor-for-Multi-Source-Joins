@@ -200,7 +200,7 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <h2 id="2-tung-chuc-nang-lam-gi">2. Từng chức năng làm gì</h2>
 <h3 id="f1-nap-du-lieu-man-1">F1 – Nạp dữ liệu (màn 1)</h3>
 <ul>
-<li>Hai chế độ: chọn <code>pair1</code>/<code>pair2</code> (đọc CSV trong <code>data/raw/</code> kèm manifest) hoặc tải hai file CSV.</li>
+<li>Hai chế độ: chọn <code>pair1</code>/<code>pair2</code> (đọc CSV mẫu trong <code>data/samples/</code> kèm <code>data/samples/manifest.json</code>) hoặc tải hai file CSV. Mẫu UI được cắt từ <code>data/raw/</code> bằng <code>scripts/build_samples.py</code>: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, trần 50 dòng/file (pair1: 50/44 dòng, BLR/TLS/SDN/CUW) và 100 dòng/file (pair2: 100/55 dòng, NGA/ARG/IND/UKR/PLW). <code>data/raw/</code> đầy đủ vẫn dùng cho đánh giá Responsible AI.</li>
 <li>File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người <strong>trước khi</strong> parse.
   Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.</li>
 <li>Giới hạn 20 MB (<code>rules.yaml → max_file_mb</code>), từ chối file rỗng hoặc encoding lạ. CSV luôn có hàng
@@ -241,8 +241,10 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <h3 id="f4f7-phat-hien-ai-quyet-inh-quy-tac-du-phong-10-quy-tac-configrulesyaml-v110">F4–F7 – Phát hiện: AI quyết định, quy tắc dự phòng (10 quy tắc, <code>config/rules.yaml</code> v1.1.0)</h3>
 <ul>
 <li><code>ai_detect.detect_with_ai</code> chia dữ liệu đã ánh xạ (giữ nguyên giá trị gốc) thành lô theo địa
-  phương (tối đa 10 địa phương / ~300 dòng mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh),
-  gửi kèm danh mục quy tắc + ngưỡng + bảng tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô.</li>
+  phương (tối đa 10 địa phương / ~20 dòng A+B mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh;
+  địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng), gửi kèm danh mục quy tắc + ngưỡng + bảng
+  tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô. Khi chạy trên giao diện, thanh tiến
+  trình cập nhật <code>Đã xử lý X/Y lô · Z/W dòng</code> sau mỗi lô (kể cả lô lấy từ cache/quyết định đã lưu).</li>
 <li>AI trả về danh sách cảnh báo tự chọn <code>rule_id</code> trong danh mục cấu hình và mức độ
   <code>BLOCK/REVIEW/INFO</code>. Mỗi cảnh báo chỉ gồm các trường AI phải quyết định: <code>rule_id</code>, <code>severity</code>,
   <code>side</code> (cho cảnh báo mức bảng), <code>rows</code>, <code>reason</code> — <code>iso3</code>/<code>year</code>/<code>source_file</code> do hệ thống tự dựng
@@ -251,7 +253,8 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
   so sánh và loại khỏi bảng xếp hạng.</li>
 <li>Nếu thiếu key, API lỗi/timeout/429/JSON hỏng/cắt cụt, hoặc <strong>bất kỳ</strong> cảnh báo nào không hợp lệ
   (kể cả ở lô sau) thì toàn bộ lần chạy dùng bộ quy tắc dự phòng, gắn <code>decision_source =
-  rule_fallback</code> và lý do trong <code>ai_meta.reason</code>; không trộn cảnh báo AI với quy tắc.</li>
+  rule_fallback</code> và lý do trong <code>ai_meta.reason</code>; không trộn cảnh báo AI với quy tắc. Thanh tiến
+  trình giữ trạng thái tương ứng: hết lô, hoặc số lô đã xử lý trước khi chuyển dự phòng.</li>
 <li>Bản thân bộ quy tắc dự phòng vẫn giữ 10 quy tắc dưới đây; AI và quy tắc dùng chung danh mục này.</li>
 <li>Quyết định AI của lần đánh giá được lưu theo hash lô tại <code>reports/ai_decisions/</code> để chạy lại cho
   cùng cảnh báo/chỉ số.</li>
@@ -373,6 +376,8 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <ul>
 <li><code>data/raw/manifest.json</code>: URL, tham số, thời điểm tải, SHA-256, số hàng, số địa phương,
   danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.</li>
+<li><code>data/samples/manifest.json</code>: quốc gia được chọn, trần dòng mỗi file và SHA-256 của 4 CSV mẫu UI
+  (<code>pair1</code> 50/44 dòng, <code>pair2</code> 100/55 dòng); sinh lại bằng <code>python scripts/build_samples.py</code>.</li>
 <li><code>data/audit.sqlite3</code>: bảng chỉ ghi thêm; trigger chặn <code>UPDATE</code>/<code>DELETE</code>.</li>
 <li>Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.</li>
 <li><code>data/ai_decisions/</code> khi chạy UI; <code>reports/ai_decisions/</code> lưu quyết định AI theo seed/chunk cho
@@ -398,13 +403,13 @@ Demo ca hai bảng dùng đơn vị khác nhau.</p>
 <td>"Tải hai bảng CSV"</td>
 <td>F1, F2, F3</td>
 <td>Màn 1 chọn <code>pair2</code> → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận</td>
-<td>4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn</td>
+<td>100 hàng A, 55 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn</td>
 </tr>
 <tr>
 <td>"phát hiện lỗi khi ghép"</td>
 <td>F4–F8</td>
 <td>Màn 2 bấm "Chạy kiểm tra chất lượng"</td>
-<td>64 cảnh báo: 12 BLOCK, 52 REVIEW; 1.905 khóa ghép được; 506 dòng mất nếu inner join</td>
+<td>66 cảnh báo: 1 BLOCK, 65 REVIEW; 43 khóa ghép được; 69 dòng mất nếu inner join; tiến trình 5 lô/155 dòng</td>
 </tr>
 <tr>
 <td>"hiện hàng gốc"</td>
@@ -434,12 +439,13 @@ Demo ca hai bảng dùng đơn vị khác nhau.</p>
 </table>
 <h2 id="4-kich-ban-demo-3-phut-pair2">4. Kịch bản demo 3 phút (pair2)</h2>
 <pre><code class="language-text">Màn 1: chọn pair2 → Nạp cặp mẫu
-  → A: un_it_net_bbnd.csv 4.424 hàng; B: wb_it_net_bbnd.csv 2.387 hàng
-  → SHA A 15e76afabb98…, SHA B dc7b45fa9d8b…; quét riêng tư ĐẠT
+  → A: un_it_net_bbnd.csv 100 hàng; B: wb_it_net_bbnd.csv 55 hàng
+  → SHA A b02f7556583f…, SHA B a6fd56a4d62c…; quét riêng tư ĐẠT
 
 Màn 2: đơn vị A = PER_100_POP, B = COUNT
   → tích &quot;Tôi đã kiểm tra và xác nhận…&quot; → Chạy kiểm tra chất lượng
-  → 64 cảnh báo (12 BLOCK, 52 REVIEW)
+  → thanh tiến trình: Đã xử lý 5/5 lô · 155/155 dòng (4/5 lô nếu AI lỗi giữa chừng)
+  → 66 cảnh báo (1 BLOCK, 65 REVIEW)
 
 Màn 3: lọc &quot;Đơn vị khai báo khác nhau&quot;
   → lý do: &quot;Chỉ tiêu '17.6.1' được khai báo đơn vị A = PER_100_POP, B = COUNT.&quot;
@@ -462,15 +468,15 @@ Màn 5: xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
 <tbody>
 <tr>
 <td>Cả hai nguồn đều thiếu năm</td>
-<td>46</td>
+<td>8</td>
 </tr>
 <tr>
 <td>Mã địa phương không ánh xạ</td>
-<td>11</td>
+<td>0</td>
 </tr>
 <tr>
 <td>Thiếu năm ở một nguồn</td>
-<td>6</td>
+<td>57</td>
 </tr>
 <tr>
 <td>Đơn vị khai báo khác nhau</td>
@@ -478,8 +484,8 @@ Màn 5: xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
 </tr>
 </tbody>
 </table>
-<p>Sở dĩ nhiều <code>PERIOD_GAP_BOTH</code>: dữ liệu UN của series này chỉ có 2000–2024 và không liên tục
-cho mọi quốc gia; đây là khoảng trống thật, không phải lỗi ghép.</p>
+<p>Các cảnh báo <code>PERIOD_GAP_BOTH</code>/<code>PERIOD_MISSING_ONE</code>: dữ liệu UN của series này chỉ có 2000–2024
+và không liên tục cho mọi quốc gia; đây là khoảng trống thật, không phải lỗi ghép.</p>
 <h2 id="5-so-o-luong-chuc-nang">5. Sơ đồ luồng chức năng</h2>
 <div class="mermaid">flowchart LR
     A[Nguồn A: UN SDG CSV] --> L[F1 Nạp + quét riêng tư]
@@ -530,8 +536,8 @@ python -m pytest -q
 # Sinh lại metrics + báo cáo Responsible AI
 python scripts/run_eval.py
 </code></pre>
-<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 50 passed; báo cáo ghi 6 nhóm lỗi,
-công bằng top/bottom, an toàn 223/223, giải thích 178/178 và nguồn phát hiện theo từng seed.</p>
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 48 passed; báo cáo ghi 6 nhóm lỗi,
+công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.</p>
 </article>
 <div class="pager"><a href="index.html">← Tổng quan</a><a href="02-kien-truc.html">Kiến trúc →</a></div>
 <footer class="note">Sinh tự động từ Markdown bằng <code>scripts/build_docs.py</code>.

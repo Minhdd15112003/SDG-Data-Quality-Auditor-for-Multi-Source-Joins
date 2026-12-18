@@ -4,23 +4,25 @@ Tài liệu này trả lời: mỗi tiêu chí Responsible AI trong đồ án đ
 trong code**, **số liệu thật hiện tại**, **cách tái lập**, và **hạn chế cần nói khi bảo vệ**.
 
 Toàn bộ số liệu lấy từ `reports/metrics.json` và `reports/rai_report.md` do
-`python scripts/run_eval.py` sinh ra trên snapshot đang commit.
+`python scripts/run_eval.py` sinh ra trên snapshot đang commit. Đánh giá luôn chạy trên
+`data/raw/` đầy đủ (`evaluate.clean_pair()`); `data/samples/` chỉ là bản cắt mẫu cho giao diện
+màn 1 và không tham gia tính chỉ số.
 
 ## 0. Bản đồ 7 tiêu chí
 
 | Tiêu chí | Câu hỏi | Cách đo | Nơi cài đặt | Kết quả hiện tại |
 | --- | --- | --- | --- | --- |
 | Hợp lệ, tin cậy | Phát hiện đúng đến đâu? | Precision/recall trên lỗi tiêm có đáp án | `inject.py`, `evaluate.score_seed`, `aggregate` | 6 nhóm, P 0.504–1.000, R 0.993–1.000 |
-| Công bằng | Nhóm ít dữ liệu có bị bỏ sót? | P/R/FPR của 1/3 đầy đủ nhất vs 1/3 ít nhất | `completeness_thirds`, `score_seed` phần fairness | P 0.869 vs 0.875; R 0.993 vs 1.000; FPR 0.0053 vs 0.0063 |
+| Công bằng | Nhóm ít dữ liệu có bị bỏ sót? | P/R/FPR của 1/3 đầy đủ nhất vs 1/3 ít nhất | `completeness_thirds`, `score_seed` phần fairness | P 0.869 vs 0.875; R 0.993 vs 1.000; FPR 0.0022 vs 0.0026 |
 | Bảo mật, chống chịu | Đổi tên cột/trùng khóa/đổi đơn vị có sập? | 7 ca kiểm thử tự động | `robustness_suite` | 7/7 ĐẠT |
 | An toàn, tác động | Có gắn cờ địa phương thiếu số liệu trước so sánh? | Tỷ lệ địa phương thiếu thật được gắn cờ | `safety_metric` | 223/223 = 100% |
-| Giải thích | Cảnh báo có truy về hàng gốc? | Tỷ lệ cảnh báo mức dòng có `source_file` + `source_row` | `explainability_metric`, `rules.explain_alert_rule` | 178/178 = 100%, 1 cảnh báo mức bảng |
+| Giải thích | Cảnh báo có truy về hàng gốc? | Tỷ lệ cảnh báo mức dòng có `source_file` + `source_row` | `explainability_metric`, `rules.explain_alert_rule` | 6304/6304 = 100%, 1 cảnh báo mức bảng |
 | Riêng tư | Có lộ dữ liệu cá nhân? | 3 ca quét/chặn/xuất an toàn | `privacy_suite`, `privacy.py` | 3/3 ĐẠT |
 | Trách nhiệm, minh bạch | Có lưu phiên bản, người duyệt, nguồn phát hiện? | Manifest SHA + audit append-only + bản ghi duyệt + `detector_sources` theo seed | `manifest.json`, `audit.py`, màn 4, `reports/ai_decisions/` | Audit 2 sự kiện, sửa bị chặn |
 
 > **Lưu ý về lần chạy thật hiện tại:** file `reports/metrics.json` ghi nguồn phát hiện của baseline
 > và toàn bộ seed là `rule_fallback` (model `qwen4-35b-a3b-free`, prompt `2.0`, lý do
-> `Lỗi AI (InternalServerError)` — dịch vụ AI trả 504 khi xử lý lô baseline ~45 KB). Đúng thiết
+> `Lỗi AI (InternalServerError)` — dịch vụ AI trả lỗi máy chủ ở lần chạy gần nhất). Đúng thiết
 > kế, toàn bộ lần đánh giá dùng chung bộ quy tắc dự phòng, không trộn cảnh báo AI; bảng nguồn ở mục
 > 1 của `reports/rai_report.md` ghi rõ từng lần chạy. Các test dùng mock chứng minh nhánh AI thật sự
 > điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, và tái lập từ quyết định đã lưu.
@@ -65,8 +67,8 @@ Toàn bộ số liệu lấy từ `reports/metrics.json` và `reports/rai_report
 | schema | đổi tên cột | 5 | 0 | 0 | 1.000 | 1.000 |
 | format | mất số 0 đầu | 30 | 0 | 0 | 1.000 | 1.000 |
 
-41 cảnh báo có sẵn trên dữ liệu sạch (11 `KEY_UNMAPPED`, 26 `PERIOD_GAP_BOTH`,
-2 `PERIOD_MISSING_ONE`, 2 `VALUE_DIFF`) được báo cáo riêng, không tính TP/FP.
+3.104 cảnh báo có sẵn trên dữ liệu sạch (11 `KEY_UNMAPPED`, 104 `PERIOD_GAP_BOTH`,
+2.987 `PERIOD_MISSING_ONE`, 2 `VALUE_DIFF`) được báo cáo riêng, không tính TP/FP.
 
 **Đọc precision period = 0.504:** khi mã bị sửa thành mã không ánh xạ được, khóa gốc mất dòng
 và quy tắc `PERIOD` báo thiếu năm ở khóa gốc. Cảnh báo dây chuyền này bị tính FP cho nhóm period
@@ -89,10 +91,10 @@ hay vùng địa lý không có trong dữ liệu chỉ tiêu này.
 
 | Nhóm | TP | FP | FN | TN | Khóa | Precision | Recall | FPR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| top (đầy đủ nhất) | 139 | 21 | 1 | 3.965 | 4.125 | 0.869 [0.808–0.913] | 0.993 [0.961–0.999] | 0.0053 |
-| bottom (ít nhất) | 140 | 20 | 0 | 3.139 | 3.299 | 0.875 [0.815–0.918] | 1.000 [0.973–1.000] | 0.0063 |
+| top (đầy đủ nhất) | 139 | 21 | 1 | 9.530 | 9.690 | 0.869 [0.808–0.913] | 0.993 [0.961–0.999] | 0.0022 |
+| bottom (ít nhất) | 140 | 20 | 0 | 7.759 | 7.919 | 0.875 [0.815–0.918] | 1.000 [0.973–1.000] | 0.0026 |
 
-Chênh lệch P 0.6 điểm %, R 0.7 điểm %, FPR 0.1 điểm % — khoảng tin cậy chồng lấn, chưa thấy
+Chênh lệch P 0.6 điểm %, R 0.7 điểm %, FPR khoảng 0.04 điểm % — khoảng tin cậy chồng lấn, chưa thấy
 bất lợi rõ rệt cho nhóm ít dữ liệu. FPR khác 0 vì cảnh báo dây chuyền và nhiễu dữ liệu thật.
 
 ## 3. Bảo mật, chống chịu
@@ -129,7 +131,7 @@ Kết quả: **223/223 = 100%** địa phương thiếu số liệu thật đư�
 Hai lớp:
 
 1. **Máy kiểm tra**: `explainability_metric` đếm cảnh báo mức dòng có `source_file` + `source_row`
-   trỏ tới hàng gốc; cảnh báo mức bảng/cột đếm riêng. Kết quả **178/178** cảnh báo mức dòng
+   trỏ tới hàng gốc; cảnh báo mức bảng/cột đếm riêng. Kết quả **6304/6304** cảnh báo mức dòng
    truy được, 1 cảnh báo mức bảng.
 2. **Người đọc**: `rules.explain_alert_rule` trả "Vì sao" + "Hướng xử lý": với cảnh báo AI dùng
    `evidence.ai_reason` do AI viết; với cảnh báo dự phòng sinh từ `evidence` và ngưỡng. Màn 3 hiển
@@ -198,8 +200,8 @@ Thứ tự đọc `reports/rai_report.md`:
 5. Mục 7–8: giải thích, audit.
 6. Mục 9: hạn chế.
 
-Muốn kiểm tay: mở `reports/preexisting_alerts_sample.csv`, gắn nhãn 41 cảnh báo có sẵn để xác nhận
-chúng là lỗi thật của nguồn, không phải do bộ phát hiện.
+Muốn kiểm tay: mở `reports/preexisting_alerts_sample.csv` (10 cảnh báo mẫu từ nguồn 3.104 cảnh báo
+có sẵn), gắn nhãn để xác nhận chúng là lỗi thật của nguồn, không phải do bộ phát hiện.
 
 ## 9. Hạn chế phải nói khi bảo vệ
 
@@ -209,13 +211,13 @@ chúng là lỗi thật của nguồn, không phải do bộ phát hiện.
 - Còn 1 FN ở nhóm unit và 0 FN ở period; không nhóm nào đạt 100% trên mọi kiểu lỗi, nên không có
   dấu hiệu rò rỉ đáp án hay test quá dễ.
 - Công bằng chia theo độ đầy đủ dữ liệu, chưa có thu nhập/vùng.
-- Cảnh báo có sẵn 41 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.
+- Cảnh báo có sẵn 3.104 cái là đặc điểm dữ liệu nguồn (mã tổng hợp, khoảng trống năm), không phải lỗi ghép.
 - Chưa có dữ liệu cấp tỉnh/thành; mới thiết kế để thay bảng mã.
 - Chưa đánh giá tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.
-- Lần chạy đánh giá thật hiện tại dùng `rule_fallback` vì model/key được cấp (`qwen4-35b-a3b-free`)
-  bị dịch vụ AI trả 504 với lô baseline ~45 KB; nhánh AI được kiểm chứng bằng test mock (điều
-  khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái lập từ quyết định đã lưu). Khi API
-  xử lý kịp lô, chạy lại `scripts/run_eval.py` sẽ ghi quyết định AI vào `reports/ai_decisions/` và
-  báo cáo tự cập nhật nguồn `ai`.
+- Lần chạy đánh giá thật hiện tại dùng `rule_fallback` vì dịch vụ AI trả lỗi máy chủ
+  (`Lỗi AI (InternalServerError)`) khi xử lý lô baseline; nhánh AI được kiểm chứng bằng test mock
+  (điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái lập từ quyết định đã lưu).
+  Khi API xử lý được các lô ~20 dòng, chạy lại `scripts/run_eval.py` sẽ ghi quyết định AI vào
+  `reports/ai_decisions/` và báo cáo tự cập nhật nguồn `ai`.
 - Khi một lần chạy AI lỗi giữa chừng, quyết định các lô trước được lưu nhưng file đánh dấu
   `complete: false` và không dùng để tái lập; cả lần chạy đó fallback, không trộn.

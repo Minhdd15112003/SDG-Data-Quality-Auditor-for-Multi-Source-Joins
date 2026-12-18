@@ -186,7 +186,9 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
 <p>Thành phần:</p>
 <ul>
 <li>Radio "Cách nạp": <code>Cặp mẫu có sẵn</code> hoặc <code>Tải hai file CSV</code>.</li>
-<li>Cặp mẫu: selectbox <code>pair1</code> / <code>pair2</code>, caption mô tả cặp, nút <code>Nạp cặp mẫu</code>.</li>
+<li>Cặp mẫu: selectbox <code>pair1</code> / <code>pair2</code>, caption mô tả cặp, nút <code>Nạp cặp mẫu</code>. Hai cặp mẫu UI
+  đọc từ <code>data/samples/</code> kèm <code>data/samples/manifest.json</code> (cắt từ <code>data/raw/</code>: pair1 50/44 dòng,
+  pair2 100/55 dòng; giữ trọn mọi năm của các quốc gia được chọn, trải nhiều châu lục).</li>
 <li>Tải file: hai <code>file_uploader</code> (<code>file_a</code>, <code>file_b</code>), nút <code>Nạp hai file</code>.</li>
 <li>Sau khi nạp: 4 thẻ (số hàng A, số hàng B, SHA-256 A, SHA-256 B), dòng kiểm tra riêng tư,
   ghi chú giới hạn 20 MB và dữ liệu gửi AI (ánh xạ: header + 5 dòng mẫu; phát hiện: dữ liệu đã
@@ -227,7 +229,8 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
 <p>Khi nạp thành công: đặt <code>session_state.data</code>, xóa state ánh xạ cũ (<code>map_*</code>, <code>scheme_*</code>, <code>unit_*</code>,
 <code>pending_map_*</code>, <code>ai_note_*</code>) và <code>mapping</code>, <code>result</code>, <code>normalized</code>, <code>raw</code>, rồi chạy
 <code>_auto_map_loaded</code> (ghi <code>pending_map_*</code>, <code>ai_note_*</code>, <code>mapping</code>); ghi audit <code>load_sample</code> hoặc
-<code>load_upload</code>. Cặp mẫu dùng <code>load_sample_pair(..., mapped=False)</code> để giữ header CSV gốc.</p>
+<code>load_upload</code>. Cặp mẫu dùng <code>load_sample_pair(..., mapped=False, manifest_path=SAMPLES_MANIFEST_PATH)</code>
+để giữ header CSV gốc; <code>data/raw/</code> đầy đủ vẫn là nguồn của bộ đánh giá.</p>
 <h3 id="man-2-anh-xa-cot-va-on-vi">Màn 2 – Ánh xạ cột và đơn vị</h3>
 <p>Thành phần:</p>
 <ul>
@@ -241,6 +244,9 @@ Phiên làm việc là một cửa sổ Streamlit; dữ liệu nằm trong <code
 <li>Checkbox xác nhận ánh xạ; nút <code>Chạy kiểm tra chất lượng</code> bị khóa khi chưa tích. Không có checkbox
   đồng ý gửi dữ liệu cho AI.</li>
 <li>Dòng thông báo: dữ liệu đã ánh xạ sẽ được gửi tới AI để phát hiện lỗi khi bấm chạy.</li>
+<li>Khi chạy: thanh tiến trình hiện <code>Đã xử lý X/Y lô · Z/W dòng</code> sau mỗi lô (kể cả lô từ cache/quyết
+  định đã lưu). Nếu thiếu key, thanh báo bộ quy tắc dự phòng xử lý toàn bộ dòng; nếu AI lỗi giữa
+  chừng, thanh giữ số lô/dòng đã xử lý trước khi chuyển dự phòng; spinner và banner nguồn giữ nguyên.</li>
 </ul>
 <p>Ràng buộc:</p>
 <ul>
@@ -458,8 +464,8 @@ sửa state của widget đã tạo trong cùng lượt chạy. Đây là chi ti
 <ol>
 <li><code>python scripts/run_eval.py</code> (hoặc bấm nút ở màn 5).</li>
 <li>Mở <code>reports/rai_report.md</code> xem 7 mục tương ứng 7 tiêu chí.</li>
-<li><code>metrics.json</code> để kiểm tra số liệu; <code>preexisting_alerts_sample.csv</code> để gắn nhãn tay
-   41 cảnh báo có sẵn trên dữ liệu sạch.</li>
+<li><code>metrics.json</code> để kiểm tra số liệu; <code>preexisting_alerts_sample.csv</code> chứa 10 cảnh báo mẫu để gắn
+   nhãn tay (nguồn có 3.104 cảnh báo có sẵn trên dữ liệu sạch).</li>
 <li><code>python -m pytest -q</code> để kiểm tra quy tắc, tiêm lỗi, AI, fetch.</li>
 </ol>
 <h2 id="6-ngoai-pham-vi">6. Ngoài phạm vi</h2>

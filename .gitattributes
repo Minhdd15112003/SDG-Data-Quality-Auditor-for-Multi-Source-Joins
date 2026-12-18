@@ -1,0 +1,2 @@
+# Giữ CSV LF để SHA-256 trong manifest khớp nhau trên mọi hệ điều hành.
+*.csv text eol=lf

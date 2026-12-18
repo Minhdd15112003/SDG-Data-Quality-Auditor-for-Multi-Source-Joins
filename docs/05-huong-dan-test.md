@@ -17,7 +17,11 @@ không cần đọc code. Số liệu "kết quả mong đợi" lấy từ snaps
 
 Hai cách nạp:
 
-1. **Cặp mẫu có sẵn** (`pair1`, `pair2`) — dùng để kiểm tra hồi quy, số liệu cố định.
+1. **Cặp mẫu có sẵn** (`pair1`, `pair2`) — dùng để kiểm tra hồi quy, số liệu cố định. Giao diện
+   đọc 4 CSV mẫu trong `data/samples/` kèm `data/samples/manifest.json` (cắt từ `data/raw/`:
+   pair1 50 dòng A/44 dòng B, 4 quốc gia BLR/TLS/SDN/CUW; pair2 100 dòng A/55 dòng B, 5 quốc gia
+   NGA/ARG/IND/UKR/PLW; giữ trọn mọi năm, trải nhiều châu lục). `data/raw/` đầy đủ vẫn dùng cho
+   đánh giá Responsible AI.
 2. **Tải hai file CSV** — dùng để kiểm tra bộ quy tắc với dữ liệu tự tạo.
 
 ## 2. Dữ liệu đầu vào hợp lệ
@@ -180,31 +184,32 @@ Nạp cặp mẫu (kiểm tra trên toàn bộ năm có trong file, không lọc
 
 | Chỉ số | pair1 (`17.8.1`, cùng đơn vị) | pair2 (`17.6.1`, khác đơn vị) |
 | --- | --- | --- |
-| Hàng hiển thị ở màn 1 | 5.080 (A) / 2.387 (B) | 4.424 (A) / 2.387 (B) |
-| Tổng cảnh báo | 41 | 64 |
-| BLOCK / REVIEW | 11 / 30 | 12 / 52 |
-| `KEY_UNMAPPED` | 11 | 11 |
-| `PERIOD_MISSING_ONE` | 2 | 6 |
-| `PERIOD_GAP_BOTH` | 26 | 46 |
-| `VALUE_DIFF` | 2 | 0 |
+| Hàng hiển thị ở màn 1 | 50 (A) / 44 (B) | 100 (A) / 55 (B) |
+| Tổng cảnh báo | 41 | 66 |
+| BLOCK / REVIEW | 0 / 41 | 1 / 65 |
+| `KEY_UNMAPPED` | 0 | 0 |
+| `PERIOD_MISSING_ONE` | 28 | 57 |
+| `PERIOD_GAP_BOTH` | 12 | 8 |
+| `VALUE_DIFF` | 1 | 0 |
 | `UNIT_DECLARED_MISMATCH` | 0 | 1 |
-| Khóa ghép được (cả hai) | 1.894 | 1.905 |
-| Dòng mất nếu inner join | 504 | 506 |
+| Khóa ghép được (cả hai) | 22 | 43 |
+| Dòng mất nếu inner join | 50 | 69 |
 | So sánh giá trị bị chặn | Không | Có (`17.6.1`) |
 
-Số trên là kết quả bộ quy tắc dự phòng (cũng là lần chạy đánh giá hiện tại trong
-`reports/metrics.json`). Nếu AI đang hoạt động và xử lý được lô, AI có thể phát hiện khác về số
+Số trên là kết quả bộ quy tắc dự phòng trên 4 CSV mẫu UI (cùng bộ quy tắc với lần chạy đánh giá
+hiện tại trong `reports/metrics.json`). Nếu AI đang hoạt động và xử lý được lô, AI có thể phát hiện khác về số
 lượng/loại/mức độ; màn 3 sẽ ghi rõ nguồn phát hiện. Số "khóa ghép được" chỉ tính các dòng có khóa
-hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1.
+hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1. Với mẫu UI, AI chia lần lượt 4 lô/94 dòng
+(pair1) và 5 lô/155 dòng (pair2); thanh tiến trình hiển thị `Đã xử lý X/Y lô · Z/W dòng`.
 
 ## 6. Checklist kiểm thử trên web
 
 | # | Bước | Kết quả đạt |
 | --- | --- | --- |
-| 1 | Mở web, chọn màn 1 → `pair2` → `Nạp cặp mẫu` | 4.424 / 2.387 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT |
+| 1 | Mở web, chọn màn 1 → `pair2` → `Nạp cặp mẫu` | 100 / 55 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT |
 | 2 | Màn 2: xem ánh xạ được tự điền sẵn và đơn vị | A = `PER_100_POP`, B = `COUNT`; không có checkbox đồng ý gửi AI, chỉ có checkbox xác nhận ánh xạ; chưa tích thì nút chạy bị khóa |
 | 3 | Bỏ trống vai trò `year` ở một nguồn rồi tích xác nhận và chạy | Vẫn chạy; màn 3 có `SCHEMA_COLUMN` mức bảng/cột (`iso3=None, year=None`) |
-| 4 | Tích xác nhận → `Chạy kiểm tra chất lượng` | Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); fallback cho 64 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1" |
+| 4 | Tích xác nhận → `Chạy kiểm tra chất lượng` | Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); thanh tiến trình hiện `Đã xử lý 5/5 lô · 155/155 dòng` (hoặc trạng thái dự phòng khi thiếu key/AI lỗi); fallback cho 66 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1" |
 | 5 | Màn 3: lọc "Đơn vị khai báo khác nhau" | 1 cảnh báo, lý do nêu rõ A/B, hướng xử lý |
 | 6 | Mở một cảnh báo "Thiếu năm ở một nguồn" | Có "Vì sao cảnh báo này?", nguồn quyết định, hai hàng gốc cạnh nhau, `source_file` + `source_row` |
 | 7 | Bấm nút AI khi chưa cấu hình key | Vẫn có giải thích; báo dùng phương pháp dự phòng, không mất dữ liệu |
@@ -245,11 +250,11 @@ hợp lệ (iso3 + năm); vì vậy nhỏ hơn số hàng ở màn 1.
 
 ```powershell
 python scripts/fetch_data.py --check   # 4 snapshot khớp manifest
-python -m pytest -q                    # 50 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
+python -m pytest -q                    # 48 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
 python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 ```
 
-Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 50 passed, báo cáo có 6 nhóm lỗi, an toàn 223/223,
-giải thích 178/178, bảng nguồn phát hiện từng lần chạy (lần chạy thật hiện tại `rule_fallback` vì
-dịch vụ AI 504 với lô baseline; lý do ghi trong báo cáo).
+Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 48 passed, báo cáo có 6 nhóm lỗi, an toàn 223/223,
+giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (lần chạy thật hiện tại `rule_fallback` vì
+dịch vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` ở baseline; lý do ghi trong báo cáo).

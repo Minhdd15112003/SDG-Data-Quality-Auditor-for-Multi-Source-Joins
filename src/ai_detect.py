@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DECISIONS_DIR = ROOT / "reports" / "ai_decisions"
 
 CHUNK_ENTITY_COUNT = 10
-CHUNK_MAX_ROWS = 300
+# Gửi tối đa ~20 dòng (A+B) mỗi lần gọi AI; một địa phương luôn nằm trọn trong một lô.
+CHUNK_MAX_ROWS = 20
 ROW_COLUMNS = [
     "source_row", "entity_code", "entity_name", "year",
     "value", "unit", "indicator", "dimensions",
@@ -339,22 +340,28 @@ def _dedupe_alerts(alerts: list[dict]) -> tuple[list[dict], int]:
 def _validate_alerts(raw_alerts: list[dict], rules: dict, *,
                      a: pd.DataFrame, b: pd.DataFrame, raw_a: pd.DataFrame, raw_b: pd.DataFrame,
                      schema_issues: list[dict] | None, files: dict[str, str],
-                     allowed_rows: dict[str, set[int]] | None = None) -> tuple[list[dict], int, int]:
+                     allowed_rows: dict[str, set[int]] | None = None,
+                     norm_lookup: dict[str, dict[int, pd.Series]] | None = None,
+                     raw_lookup: dict[str, dict[int, pd.Series]] | None = None,
+                     indicators: list[str] | None = None) -> tuple[list[dict], int, int]:
     catalog = set((rules.get("descriptions") or {}).keys())
     severities = set(ai.ALLOWED_SEVERITIES)
     version = rules.get("version")
     model = ai.api_config()["model"]
-    norm_lookup = {
-        "A": {int(row["source_row"]): row for _, row in a.iterrows()},
-        "B": {int(row["source_row"]): row for _, row in b.iterrows()},
-    }
-    raw_lookup = {
-        "A": {int(row["source_row"]): row for _, row in raw_a.iterrows()},
-        "B": {int(row["source_row"]): row for _, row in raw_b.iterrows()},
-    }
-    indicators = sorted({
-        _text(v) for v in list(a.get("indicator", [])) + list(b.get("indicator", [])) if _text(v)
-    })
+    if norm_lookup is None:
+        norm_lookup = {
+            "A": {int(row["source_row"]): row for _, row in a.iterrows()},
+            "B": {int(row["source_row"]): row for _, row in b.iterrows()},
+        }
+    if raw_lookup is None:
+        raw_lookup = {
+            "A": {int(row["source_row"]): row for _, row in raw_a.iterrows()},
+            "B": {int(row["source_row"]): row for _, row in raw_b.iterrows()},
+        }
+    if indicators is None:
+        indicators = sorted({
+            _text(v) for v in list(a.get("indicator", [])) + list(b.get("indicator", [])) if _text(v)
+        })
 
     validated: list[dict] = []
     rejected = 0
@@ -525,12 +532,27 @@ def detect_with_ai(
     store_path: Path | None = None,
     use_ai: bool = True,
     disabled_reason: str | None = None,
+    on_progress=None,
 ) -> dict:
-    """Phát hiện lỗi: AI quyết định trên dữ liệu thô, quy tắc chỉ fallback khi AI lỗi."""
+    """Phát hiện lỗi: AI quyết định trên dữ liệu thô, quy tắc chỉ fallback khi AI lỗi.
+
+    ``on_progress(done_chunks, total_chunks, done_rows, total_rows)`` được gọi khi
+    bắt đầu và sau mỗi lô đã xử lý xong (live/cache/quyết định đã lưu).
+    """
     raw_a = a if raw_a is None else raw_a
     raw_b = b if raw_b is None else raw_b
     model = ai.api_config()["model"]
     chunks = _build_chunks(a, b, raw_a, raw_b)
+    total_chunks = len(chunks)
+    total_rows = sum(len(chunk["A"]) + len(chunk["B"]) for chunk in chunks)
+    done_chunks = 0
+    done_rows = 0
+
+    def report_progress() -> None:
+        if on_progress is not None:
+            on_progress(done_chunks, total_chunks, done_rows, total_rows)
+
+    report_progress()
     files = {
         "A": _text(raw_a["source_file"].iloc[0]) if len(raw_a) else "A.csv",
         "B": _text(raw_b["source_file"].iloc[0]) if len(raw_b) else "B.csv",
@@ -553,6 +575,7 @@ def detect_with_ai(
     else:
         store = DecisionStore(store_path) if store_path is not None else None
         for chunk in chunks:
+            chunk_rows = len(chunk["A"]) + len(chunk["B"])
             payload = _build_payload(
                 chunk, rules,
                 mapping_confirmed=mapping_confirmed, schema_issues=schema_issues, files=files,
@@ -571,6 +594,9 @@ def detect_with_ai(
                 if isinstance(alerts_value, list):
                     decisions.append(alerts_value)
                     meta[origin] += 1
+                    done_chunks += 1
+                    done_rows += chunk_rows
+                    report_progress()
                     continue
                 fallback_reason = "Quyết định AI đã lưu không đúng schema"
                 break
@@ -601,6 +627,9 @@ def detect_with_ai(
                 store.put(key, entry)
             else:
                 ai._write_cache("detect:" + key, entry)
+            done_chunks += 1
+            done_rows += chunk_rows
+            report_progress()
 
     if fallback_reason is not None:
         return _fallback_result(
@@ -613,6 +642,17 @@ def detect_with_ai(
     rejected = 0
     duplicates = 0
     try:
+        norm_lookup = {
+            "A": {int(row["source_row"]): row for _, row in a.iterrows()},
+            "B": {int(row["source_row"]): row for _, row in b.iterrows()},
+        }
+        raw_lookup = {
+            "A": {int(row["source_row"]): row for _, row in raw_a.iterrows()},
+            "B": {int(row["source_row"]): row for _, row in raw_b.iterrows()},
+        }
+        indicators = sorted({
+            _text(v) for v in list(a.get("indicator", [])) + list(b.get("indicator", [])) if _text(v)
+        })
         for chunk, chunk_alerts in zip(chunks, decisions):
             allowed = {
                 "A": {int(row[0]) for row in chunk["A"]},
@@ -621,6 +661,7 @@ def detect_with_ai(
             chunk_valid, chunk_rejected, chunk_dup = _validate_alerts(
                 chunk_alerts, rules, a=a, b=b, raw_a=raw_a, raw_b=raw_b,
                 schema_issues=schema_issues, files=files, allowed_rows=allowed,
+                norm_lookup=norm_lookup, raw_lookup=raw_lookup, indicators=indicators,
             )
             validated.extend(chunk_valid)
             rejected += chunk_rejected

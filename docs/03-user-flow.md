@@ -67,7 +67,9 @@ flowchart TD
 Thành phần:
 
 - Radio "Cách nạp": `Cặp mẫu có sẵn` hoặc `Tải hai file CSV`.
-- Cặp mẫu: selectbox `pair1` / `pair2`, caption mô tả cặp, nút `Nạp cặp mẫu`.
+- Cặp mẫu: selectbox `pair1` / `pair2`, caption mô tả cặp, nút `Nạp cặp mẫu`. Hai cặp mẫu UI
+  đọc từ `data/samples/` kèm `data/samples/manifest.json` (cắt từ `data/raw/`: pair1 50/44 dòng,
+  pair2 100/55 dòng; giữ trọn mọi năm của các quốc gia được chọn, trải nhiều châu lục).
 - Tải file: hai `file_uploader` (`file_a`, `file_b`), nút `Nạp hai file`.
 - Sau khi nạp: 4 thẻ (số hàng A, số hàng B, SHA-256 A, SHA-256 B), dòng kiểm tra riêng tư,
   ghi chú giới hạn 20 MB và dữ liệu gửi AI (ánh xạ: header + 5 dòng mẫu; phát hiện: dữ liệu đã
@@ -87,7 +89,8 @@ Nhánh lỗi:
 Khi nạp thành công: đặt `session_state.data`, xóa state ánh xạ cũ (`map_*`, `scheme_*`, `unit_*`,
 `pending_map_*`, `ai_note_*`) và `mapping`, `result`, `normalized`, `raw`, rồi chạy
 `_auto_map_loaded` (ghi `pending_map_*`, `ai_note_*`, `mapping`); ghi audit `load_sample` hoặc
-`load_upload`. Cặp mẫu dùng `load_sample_pair(..., mapped=False)` để giữ header CSV gốc.
+`load_upload`. Cặp mẫu dùng `load_sample_pair(..., mapped=False, manifest_path=SAMPLES_MANIFEST_PATH)`
+để giữ header CSV gốc; `data/raw/` đầy đủ vẫn là nguồn của bộ đánh giá.
 
 ### Màn 2 – Ánh xạ cột và đơn vị
 
@@ -103,6 +106,9 @@ Thành phần:
 - Checkbox xác nhận ánh xạ; nút `Chạy kiểm tra chất lượng` bị khóa khi chưa tích. Không có checkbox
   đồng ý gửi dữ liệu cho AI.
 - Dòng thông báo: dữ liệu đã ánh xạ sẽ được gửi tới AI để phát hiện lỗi khi bấm chạy.
+- Khi chạy: thanh tiến trình hiện `Đã xử lý X/Y lô · Z/W dòng` sau mỗi lô (kể cả lô từ cache/quyết
+  định đã lưu). Nếu thiếu key, thanh báo bộ quy tắc dự phòng xử lý toàn bộ dòng; nếu AI lỗi giữa
+  chừng, thanh giữ số lô/dòng đã xử lý trước khi chuyển dự phòng; spinner và banner nguồn giữ nguyên.
 
 Ràng buộc:
 
@@ -245,8 +251,8 @@ sửa state của widget đã tạo trong cùng lượt chạy. Đây là chi ti
 
 1. `python scripts/run_eval.py` (hoặc bấm nút ở màn 5).
 2. Mở `reports/rai_report.md` xem 7 mục tương ứng 7 tiêu chí.
-3. `metrics.json` để kiểm tra số liệu; `preexisting_alerts_sample.csv` để gắn nhãn tay
-   41 cảnh báo có sẵn trên dữ liệu sạch.
+3. `metrics.json` để kiểm tra số liệu; `preexisting_alerts_sample.csv` chứa 10 cảnh báo mẫu để gắn
+   nhãn tay (nguồn có 3.104 cảnh báo có sẵn trên dữ liệu sạch).
 4. `python -m pytest -q` để kiểm tra quy tắc, tiêm lỗi, AI, fetch.
 
 ## 6. Ngoài phạm vi

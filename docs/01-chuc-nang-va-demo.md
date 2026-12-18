@@ -29,7 +29,7 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
 
 ### F1 – Nạp dữ liệu (màn 1)
 
-- Hai chế độ: chọn `pair1`/`pair2` (đọc CSV trong `data/raw/` kèm manifest) hoặc tải hai file CSV.
+- Hai chế độ: chọn `pair1`/`pair2` (đọc CSV mẫu trong `data/samples/` kèm `data/samples/manifest.json`) hoặc tải hai file CSV. Mẫu UI được cắt từ `data/raw/` bằng `scripts/build_samples.py`: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, trần 50 dòng/file (pair1: 50/44 dòng, BLR/TLS/SDN/CUW) và 100 dòng/file (pair2: 100/55 dòng, NGA/ARG/IND/UKR/PLW). `data/raw/` đầy đủ vẫn dùng cho đánh giá Responsible AI.
 - File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người **trước khi** parse.
   Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.
 - Giới hạn 20 MB (`rules.yaml → max_file_mb`), từ chối file rỗng hoặc encoding lạ. CSV luôn có hàng
@@ -70,8 +70,10 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
 ### F4–F7 – Phát hiện: AI quyết định, quy tắc dự phòng (10 quy tắc, `config/rules.yaml` v1.1.0)
 
 - `ai_detect.detect_with_ai` chia dữ liệu đã ánh xạ (giữ nguyên giá trị gốc) thành lô theo địa
-  phương (tối đa 10 địa phương / ~300 dòng mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh),
-  gửi kèm danh mục quy tắc + ngưỡng + bảng tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô.
+  phương (tối đa 10 địa phương / ~20 dòng A+B mỗi lô, đủ hai nguồn và mọi năm trong khoảng so sánh;
+  địa phương nhiều hơn 20 dòng nằm trọn trong lô riêng), gửi kèm danh mục quy tắc + ngưỡng + bảng
+  tham chiếu mã/tên quốc gia chỉ của các địa phương trong lô. Khi chạy trên giao diện, thanh tiến
+  trình cập nhật `Đã xử lý X/Y lô · Z/W dòng` sau mỗi lô (kể cả lô lấy từ cache/quyết định đã lưu).
 - AI trả về danh sách cảnh báo tự chọn `rule_id` trong danh mục cấu hình và mức độ
   `BLOCK/REVIEW/INFO`. Mỗi cảnh báo chỉ gồm các trường AI phải quyết định: `rule_id`, `severity`,
   `side` (cho cảnh báo mức bảng), `rows`, `reason` — `iso3`/`year`/`source_file` do hệ thống tự dựng
@@ -80,7 +82,8 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
   so sánh và loại khỏi bảng xếp hạng.
 - Nếu thiếu key, API lỗi/timeout/429/JSON hỏng/cắt cụt, hoặc **bất kỳ** cảnh báo nào không hợp lệ
   (kể cả ở lô sau) thì toàn bộ lần chạy dùng bộ quy tắc dự phòng, gắn `decision_source =
-  rule_fallback` và lý do trong `ai_meta.reason`; không trộn cảnh báo AI với quy tắc.
+  rule_fallback` và lý do trong `ai_meta.reason`; không trộn cảnh báo AI với quy tắc. Thanh tiến
+  trình giữ trạng thái tương ứng: hết lô, hoặc số lô đã xử lý trước khi chuyển dự phòng.
 - Bản thân bộ quy tắc dự phòng vẫn giữ 10 quy tắc dưới đây; AI và quy tắc dùng chung danh mục này.
 - Quyết định AI của lần đánh giá được lưu theo hash lô tại `reports/ai_decisions/` để chạy lại cho
   cùng cảnh báo/chỉ số.
@@ -144,6 +147,8 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
 
 - `data/raw/manifest.json`: URL, tham số, thời điểm tải, SHA-256, số hàng, số địa phương,
   danh sách năm, mã không ánh xạ, giá trị thực tế của các chiều phân tổ.
+- `data/samples/manifest.json`: quốc gia được chọn, trần dòng mỗi file và SHA-256 của 4 CSV mẫu UI
+  (`pair1` 50/44 dòng, `pair2` 100/55 dòng); sinh lại bằng `python scripts/build_samples.py`.
 - `data/audit.sqlite3`: bảng chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
 - Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt.
 - `data/ai_decisions/` khi chạy UI; `reports/ai_decisions/` lưu quyết định AI theo seed/chunk cho
@@ -158,8 +163,8 @@ Câu mô tả demo:
 
 | Phần của câu | Chức năng | Thao tác trên giao diện | Kết quả thấy được |
 | --- | --- | --- | --- |
-| "Tải hai bảng CSV" | F1, F2, F3 | Màn 1 chọn `pair2` → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận | 4.424 hàng A, 2.387 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn |
-| "phát hiện lỗi khi ghép" | F4–F8 | Màn 2 bấm "Chạy kiểm tra chất lượng" | 64 cảnh báo: 12 BLOCK, 52 REVIEW; 1.905 khóa ghép được; 506 dòng mất nếu inner join |
+| "Tải hai bảng CSV" | F1, F2, F3 | Màn 1 chọn `pair2` → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận | 100 hàng A, 55 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn |
+| "phát hiện lỗi khi ghép" | F4–F8 | Màn 2 bấm "Chạy kiểm tra chất lượng" | 66 cảnh báo: 1 BLOCK, 65 REVIEW; 43 khóa ghép được; 69 dòng mất nếu inner join; tiến trình 5 lô/155 dòng |
 | "hiện hàng gốc" | F9 | Màn 3 chọn một cảnh báo | Bảng hàng gốc hai nguồn cạnh nhau, kèm `source_file` + `source_row` |
 | "loại lỗi" | F9 (nhãn từ F12) | Bảng cảnh báo và tiêu đề chi tiết | Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc |
 | "danh sách cần duyệt" | F10 | Màn 4 nhập người duyệt, chọn quyết định, ghi | Bảng đã duyệt + 2 nút xuất CSV |
@@ -169,12 +174,13 @@ Câu mô tả demo:
 
 ```text
 Màn 1: chọn pair2 → Nạp cặp mẫu
-  → A: un_it_net_bbnd.csv 4.424 hàng; B: wb_it_net_bbnd.csv 2.387 hàng
-  → SHA A 15e76afabb98…, SHA B dc7b45fa9d8b…; quét riêng tư ĐẠT
+  → A: un_it_net_bbnd.csv 100 hàng; B: wb_it_net_bbnd.csv 55 hàng
+  → SHA A b02f7556583f…, SHA B a6fd56a4d62c…; quét riêng tư ĐẠT
 
 Màn 2: đơn vị A = PER_100_POP, B = COUNT
   → tích "Tôi đã kiểm tra và xác nhận…" → Chạy kiểm tra chất lượng
-  → 64 cảnh báo (12 BLOCK, 52 REVIEW)
+  → thanh tiến trình: Đã xử lý 5/5 lô · 155/155 dòng (4/5 lô nếu AI lỗi giữa chừng)
+  → 66 cảnh báo (1 BLOCK, 65 REVIEW)
 
 Màn 3: lọc "Đơn vị khai báo khác nhau"
   → lý do: "Chỉ tiêu '17.6.1' được khai báo đơn vị A = PER_100_POP, B = COUNT."
@@ -191,13 +197,13 @@ Phân bố cảnh báo thật của pair2 trên snapshot hiện tại:
 
 | Loại lỗi | Số cảnh báo |
 | --- | --- |
-| Cả hai nguồn đều thiếu năm | 46 |
-| Mã địa phương không ánh xạ | 11 |
-| Thiếu năm ở một nguồn | 6 |
+| Cả hai nguồn đều thiếu năm | 8 |
+| Mã địa phương không ánh xạ | 0 |
+| Thiếu năm ở một nguồn | 57 |
 | Đơn vị khai báo khác nhau | 1 |
 
-Sở dĩ nhiều `PERIOD_GAP_BOTH`: dữ liệu UN của series này chỉ có 2000–2024 và không liên tục
-cho mọi quốc gia; đây là khoảng trống thật, không phải lỗi ghép.
+Các cảnh báo `PERIOD_GAP_BOTH`/`PERIOD_MISSING_ONE`: dữ liệu UN của series này chỉ có 2000–2024
+và không liên tục cho mọi quốc gia; đây là khoảng trống thật, không phải lỗi ghép.
 
 ## 5. Sơ đồ luồng chức năng
 
@@ -257,5 +263,5 @@ python -m pytest -q
 python scripts/run_eval.py
 ```
 
-Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 50 passed; báo cáo ghi 6 nhóm lỗi,
-công bằng top/bottom, an toàn 223/223, giải thích 178/178 và nguồn phát hiện theo từng seed.
+Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 48 passed; báo cáo ghi 6 nhóm lỗi,
+công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.

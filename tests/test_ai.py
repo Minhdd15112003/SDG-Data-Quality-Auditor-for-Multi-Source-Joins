@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from src import ai, evaluate
-from src.ai_detect import detect_with_ai
+from src.ai_detect import _build_chunks, detect_with_ai
 from src.evaluate import clean_pair, run_seed
 from src.load import scan_upload
 from src.privacy import PrivacyError
@@ -270,6 +270,61 @@ def test_ai_recorded_decisions_reproduce_alerts_and_metrics(monkeypatch, tmp_pat
     assert first["stats"] == second["stats"]
     assert second["ai_meta"]["recorded"] == 1
     assert json.loads(store.read_text(encoding="utf-8"))["complete"] is True
+
+
+def _multi_frames(counts: dict[str, int], side: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    rows = []
+    for iso3, count in counts.items():
+        for year in range(2015, 2015 + count):
+            rows.append({"entity_code_raw": iso3, "year_raw": str(year), "value_raw": "10"})
+    return _frames(rows, side)
+
+
+def test_chunks_cap_near_20_rows_and_keep_entity_together(monkeypatch, tmp_path) -> None:
+    _enable_ai(monkeypatch, tmp_path)
+    counts = {iso: 2 for iso in ("ARG", "BLR", "IND", "NGA", "TLS", "UKR")}
+    raw_a, a = _multi_frames(counts, "A")
+    raw_b, b = _multi_frames(counts, "B")
+    chunks = _build_chunks(a, b, raw_a, raw_b)
+    row_counts = [len(c["A"]) + len(c["B"]) for c in chunks]
+    assert row_counts == [20, 4]
+    assert all(len(c["A"]) == len(c["B"]) and len(c["A"]) % 2 == 0 for c in chunks)
+    assert sorted(iso for c in chunks for iso in c["iso3s"]) == sorted(counts)
+    # Một địa phương nhiều hơn 20 dòng vẫn nằm trọn trong lô riêng của nó.
+    raw_big_a, big_a = _multi_frames({"AFG": 12, "AGO": 2}, "A")
+    raw_big_b, big_b = _multi_frames({"AFG": 12, "AGO": 2}, "B")
+    big_chunks = _build_chunks(big_a, big_b, raw_big_a, raw_big_b)
+    assert [len(c["A"]) + len(c["B"]) for c in big_chunks] == [24, 4]
+    assert big_chunks[0]["iso3s"] == ["AFG"]
+
+
+def test_progress_callback_reports_chunks_and_rows_including_cache(monkeypatch, tmp_path) -> None:
+    _enable_ai(monkeypatch, tmp_path)
+    counts = {iso: 2 for iso in ("ARG", "BLR", "IND", "NGA", "TLS", "UKR")}
+    raw_a, a = _multi_frames(counts, "A")
+    raw_b, b = _multi_frames(counts, "B")
+    monkeypatch.setattr(ai, "_call", lambda *args, **kwargs: {"alerts": []})
+    calls: list[tuple[int, int, int, int]] = []
+    result = detect_with_ai(
+        a, b, RULES, raw_a=raw_a, raw_b=raw_b,
+        on_progress=lambda *args: calls.append(args),
+    )
+    assert result["detector_source"] == "ai"
+    assert calls == [(0, 2, 0, 24), (1, 2, 20, 24), (2, 2, 24, 24)]
+
+    cached_calls: list[tuple[int, int, int, int]] = []
+
+    def boom(*args, **kwargs):
+        raise AssertionError("lần hai phải dùng cache, không gọi AI")
+
+    monkeypatch.setattr(ai, "_call", boom)
+    cached = detect_with_ai(
+        a, b, RULES, raw_a=raw_a, raw_b=raw_b,
+        on_progress=lambda *args: cached_calls.append(args),
+    )
+    assert cached["detector_source"] == "ai"
+    assert cached["ai_meta"]["cache"] == 2
+    assert cached_calls == calls
 
 
 def test_run_seed_reproduces_metrics_from_recorded_ai_decisions(monkeypatch, tmp_path) -> None:

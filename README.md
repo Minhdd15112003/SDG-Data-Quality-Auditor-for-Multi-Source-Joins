@@ -113,30 +113,40 @@ Bản web tĩnh của các tài liệu: mở `static/index.html`, hoặc sinh l�
 
 ## Giao diện 6 màn hình
 
-1. **Nạp dữ liệu** — chọn cặp mẫu UI (`data/samples/`) hoặc tải hai CSV; hiện số hàng, SHA-256,
-   kết quả quét riêng tư. File có email/số điện thoại/tên người bị từ chối trước khi xử lý. Ngay sau khi nạp, hệ thống tự
-   gợi ý ánh xạ cột (file tải lên gọi AI với header + tối đa 5 dòng mẫu; lỗi AI giữ mặc định để sửa tay).
-2. **Ánh xạ cột và đơn vị** — hiện gợi ý ban đầu, cho phép sửa 7 vai trò, kiểu mã, đơn vị
-   và bấm gợi ý AI lại. Kiểm tra trên toàn bộ năm có trong file. Không có checkbox đồng ý gửi AI: ứng dụng ghi rõ dữ liệu đã ánh xạ sẽ được
-   gửi tới AI khi chạy; người dùng vẫn phải tích xác nhận ánh xạ trước khi bấm chạy. Khi chạy,
-   thanh tiến trình hiện `Đã xử lý X/Y lô · Z/W dòng` (tối đa ~20 dòng A+B mỗi lô AI; địa phương
-   nhiều hơn 20 dòng nằm trọn trong lô riêng; gửi song song tối đa 4 lô theo `CHUNK_MAX_WORKERS`);
-   fallback giữ rõ trạng thái nguồn.
+Sidebar chia **Quy trình** (4 bước nghiệp vụ, có thanh tiến trình ở đầu màn) và **Nâng cao**
+(Đánh giá, Tài liệu). Mỗi bước có nút Tiếp/Quay lại; giao diện dùng theme sáng navy/blue, thẻ nguồn,
+nhãn mức độ và callout đơn vị.
+
+1. **Nạp dữ liệu** — chọn thẻ **Demo chính · Hai nguồn khác đơn vị** (`pair2`) hoặc **Demo bổ sung ·
+   Hai nguồn cùng đơn vị** (`pair1`), hoặc tải hai CSV; hiện số hàng, SHA-256, kết quả quét riêng tư
+   theo từng nguồn. File có email/số điện thoại/tên người bị từ chối trước khi xử lý. Ngay sau khi
+   nạp, hệ thống tự gợi ý ánh xạ cột (file tải lên gọi AI với header + tối đa 5 dòng mẫu; lỗi AI giữ
+   mặc định để sửa tay).
+2. **Ánh xạ & đơn vị** — mỗi nguồn một thẻ, 7 vai trò cột có nhãn tiếng Việt rõ ràng, kiểu mã, đơn vị
+   khai báo; hộp so sánh đơn vị A/B báo ngay nếu khác đơn vị. Kiểm tra trên toàn bộ năm có trong file.
+   Không có checkbox đồng ý gửi AI: ứng dụng ghi rõ dữ liệu đã ánh xạ sẽ được gửi tới AI khi chạy;
+   người dùng vẫn phải tích xác nhận ánh xạ trước khi bấm chạy. Khi chạy, thanh tiến trình hiện
+   `Đã xử lý X/Y lô · Z/W dòng` (tối đa ~20 dòng A+B mỗi lô AI; địa phương nhiều hơn 20 dòng nằm trọn
+   trong lô riêng; gửi song song tối đa 4 lô theo `CHUNK_MAX_WORKERS`); fallback giữ rõ trạng thái nguồn.
 3. **Kết quả** — hiện rõ nguồn phát hiện (AI kèm model/prompt/số lô, hoặc quy tắc dự phòng kèm lý do);
-   thẻ tổng quan, lọc theo loại lỗi/mức độ/địa phương/năm; bảng cảnh báo có cột `nguon` và `ly_do`;
-   mở cảnh báo thấy lý do của AI (hoặc quy tắc dự phòng) + hướng xử lý, hàng gốc hai nguồn, ngưỡng,
-   bằng chứng; nút AI chỉ để viết lại thành đoạn văn dài hơn; bảng xếp hạng loại `BLOCK`/`MISSING`
-   (mức độ do AI chọn cũng chi phối `quality_flag` và việc chặn so sánh).
-4. **Duyệt** — bắt buộc tên người duyệt; Xác nhận lỗi / Bỏ qua (bắt buộc lý do) / Cần kiểm tra thêm;
-   xuất danh sách duyệt và bảng ghép có `quality_flag`.
+   thẻ tổng quan, banner chặn so sánh khi khác đơn vị (`PER_100_POP` vs `COUNT`), nút lọc theo nhóm
+   **Thiếu kỳ / Đơn vị & giá trị / Sai khóa / Cấu trúc bảng** kèm số lượng, bộ lọc nâng cao trong
+   expander. Bố cục hai cột: danh sách cảnh báo chọn được và thẻ chi tiết có "Vì sao?", "Nên làm gì?",
+   **hàng gốc hai nguồn** dạng thẻ A/B, số liệu đối chiếu, nút **Duyệt cảnh báo này →**, nút AI viết
+   lại giải thích và expander bằng chứng kỹ thuật. Bảng xếp hạng loại `BLOCK`/`MISSING` nằm trong
+   expander cuối trang.
+4. **Duyệt cảnh báo** — tiến độ duyệt, tên người duyệt, danh sách Chưa duyệt / Đã duyệt / Tất cả,
+   cảnh báo được chọn sẵn từ bước 3, tóm tắt lý do + hàng gốc; quyết định Xác nhận lỗi / Bỏ qua (bắt
+   buộc lý do) / Cần kiểm tra thêm; xuất danh sách duyệt và bảng ghép có `quality_flag`.
 5. **Đánh giá** — chạy bộ tiêm lỗi seed 101–105, hiện precision/recall, công bằng, chống chịu,
    riêng tư, an toàn, nhật ký.
 6. **Tài liệu** — nhúng bản web tĩnh của 4 tài liệu và đề bài bằng `st.iframe`, cao gần trọn
    màn hình; nút sidebar "Mở tài liệu toàn màn hình" mở `static/index.html` trong tab mới.
 
-**Kịch bản demo 3 phút:** nạp `pair2` → xác nhận ánh xạ → ứng dụng báo `UNIT_DECLARED_MISMATCH`
-(`PER_100_POP` vs `COUNT`) và chặn so sánh → mở một cảnh báo xem hai hàng gốc → ghi quyết định của
-người duyệt → tải CSV và mở nhật ký.
+**Kịch bản demo 3 phút:** bấm **Nạp demo khác đơn vị** → **Tiếp: Kiểm tra ánh xạ** → thấy callout
+`A = PER_100_POP, B = COUNT` → xác nhận và chạy → **Xem kết quả** (banner chặn so sánh và cảnh báo
+`UNIT_DECLARED_MISMATCH` mở sẵn, kèm hàng gốc hai nguồn) → **Duyệt cảnh báo này** → ghi quyết định
+của người duyệt → tải CSV và mở nhật ký.
 
 ## Quy tắc và ngưỡng
 

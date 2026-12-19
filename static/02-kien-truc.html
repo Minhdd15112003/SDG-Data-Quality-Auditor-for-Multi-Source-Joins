@@ -128,10 +128,11 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 <div class="mermaid">flowchart TB
     subgraph UI["Giao diện Streamlit - app.py"]
         S1[1. Nạp dữ liệu]
-        S2[2. Ánh xạ cột và đơn vị]
+        S2[2. Ánh xạ & đơn vị]
         S3[3. Kết quả]
-        S4[4. Duyệt]
+        S4[4. Duyệt cảnh báo]
         S5[5. Đánh giá]
+        S6[6. Tài liệu]
     end
 
     subgraph CORE["Lõi xử lý - src"]
@@ -201,8 +202,13 @@ footer.note { max-width: 960px; margin: 18px auto 0; color: var(--muted); font-s
 <tbody>
 <tr>
 <td><code>app.py</code></td>
-<td>5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh, giữ session state, gọi lõi, không chứa logic phát hiện</td>
+<td>4 bước nghiệp vụ + 2 màn nâng cao (Đánh giá, Tài liệu), giữ session state, gọi lõi, không chứa logic phát hiện</td>
 <td><code>screen_load</code>, <code>screen_mapping</code>, <code>screen_results</code>, <code>screen_review</code>, <code>screen_evaluation</code>, <code>screen_docs</code></td>
+</tr>
+<tr>
+<td><code>src/ui.py</code></td>
+<td>Token/CSS theme sáng navy-blue, thanh bước, nhãn tiếng Việt cho vai trò/mức/giai đoạn/nhóm lỗi, callout, bảng khóa–giá trị và so sánh đơn vị A/B</td>
+<td><code>inject_theme</code>, <code>stepper</code>, <code>compare_units</code>, <code>category_of</code>, <code>severity_badge</code>, <code>callout</code>, <code>raw_row_html</code>, <code>kv_html</code></td>
 </tr>
 <tr>
 <td><code>src/load.py</code></td>

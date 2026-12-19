@@ -24,10 +24,11 @@
 flowchart TB
     subgraph UI["Giao diện Streamlit - app.py"]
         S1[1. Nạp dữ liệu]
-        S2[2. Ánh xạ cột và đơn vị]
+        S2[2. Ánh xạ & đơn vị]
         S3[3. Kết quả]
-        S4[4. Duyệt]
+        S4[4. Duyệt cảnh báo]
         S5[5. Đánh giá]
+        S6[6. Tài liệu]
     end
 
     subgraph CORE["Lõi xử lý - src"]
@@ -90,7 +91,8 @@ flowchart TB
 
 | File | Trách nhiệm | Hàm/đối tượng chính |
 | --- | --- | --- |
-| `app.py` | 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh, giữ session state, gọi lõi, không chứa logic phát hiện | `screen_load`, `screen_mapping`, `screen_results`, `screen_review`, `screen_evaluation`, `screen_docs` |
+| `app.py` | 4 bước nghiệp vụ + 2 màn nâng cao (Đánh giá, Tài liệu), giữ session state, gọi lõi, không chứa logic phát hiện | `screen_load`, `screen_mapping`, `screen_results`, `screen_review`, `screen_evaluation`, `screen_docs` |
+| `src/ui.py` | Token/CSS theme sáng navy-blue, thanh bước, nhãn tiếng Việt cho vai trò/mức/giai đoạn/nhóm lỗi, callout, bảng khóa–giá trị và so sánh đơn vị A/B | `inject_theme`, `stepper`, `compare_units`, `category_of`, `severity_badge`, `callout`, `raw_row_html`, `kv_html` |
 | `src/load.py` | Đọc CSV, giới hạn dung lượng, dò encoding, gợi ý ánh xạ + mã, kiểm tra vai trò thiếu, nạp cặp mẫu UI (`data/samples/`) hoặc raw đầy đủ cho eval, tính SHA | `read_csv_bytes`, `scan_upload`, `suggest_mapping`, `suggest_code_scheme`, `missing_roles`, `schema_issues_for`, `frame_from_mapping`, `load_sample_pair`, `SAMPLES_MANIFEST_PATH` |
 | `src/privacy.py` | Quét PII, từ chối dữ liệu cá nhân, xuất CSV an toàn (kể cả `decision_source`) | `scan_dataframe`, `assert_safe`, `safe_export` |
 | `src/keys.py` | Chuẩn hóa mã M49/ISO2/ISO3, tên → ISO3, ghi chú định dạng | `normalize_code`, `m49_to_iso3`, `iso3_from_name` |

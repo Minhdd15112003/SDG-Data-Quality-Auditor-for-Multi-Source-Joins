@@ -180,7 +180,7 @@ lỗi nạp file.
 
 ## 5. Kết quả mong đợi trên bản deploy
 
-Nạp cặp mẫu (kiểm tra trên toàn bộ năm có trong file, không lọc khoảng năm):
+Nạp cặp mẫu bằng nút `Nạp demo khác đơn vị` / `Nạp cặp cùng đơn vị` (kiểm tra trên toàn bộ năm có trong file, không lọc khoảng năm):
 
 | Chỉ số | pair1 (`17.8.1`, cùng đơn vị) | pair2 (`17.6.1`, khác đơn vị) |
 | --- | --- | --- |
@@ -208,22 +208,22 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 
 | # | Bước | Kết quả đạt |
 | --- | --- | --- |
-| 1 | Mở web, chọn màn 1 → `pair2` → `Nạp cặp mẫu` | 100 / 55 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT |
-| 2 | Màn 2: xem ánh xạ được tự điền sẵn và đơn vị | A = `PER_100_POP`, B = `COUNT`; không có checkbox đồng ý gửi AI, chỉ có checkbox xác nhận ánh xạ; chưa tích thì nút chạy bị khóa |
-| 3 | Bỏ trống vai trò `year` ở một nguồn rồi tích xác nhận và chạy | Vẫn chạy; màn 3 có `SCHEMA_COLUMN` mức bảng/cột (`iso3=None, year=None`) |
-| 4 | Tích xác nhận → `Chạy kiểm tra chất lượng` | Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); thanh tiến trình hiện `Đã xử lý 5/5 lô · 155/155 dòng` (hoặc trạng thái dự phòng khi thiếu key/AI lỗi); fallback cho 66 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1" |
-| 5 | Màn 3: lọc "Đơn vị khai báo khác nhau" | 1 cảnh báo, lý do nêu rõ A/B, hướng xử lý |
-| 6 | Mở một cảnh báo "Thiếu năm ở một nguồn" | Có "Vì sao cảnh báo này?", nguồn quyết định, hai hàng gốc cạnh nhau, `source_file` + `source_row` |
+| 1 | Mở web, màn 1 → thẻ Demo chính → `Nạp demo khác đơn vị` → `Tiếp: Kiểm tra ánh xạ →` | 100 / 55 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT, thanh bước sáng ở bước 1 |
+| 2 | Màn 2: xem ánh xạ được tự điền sẵn, nhãn vai trò tiếng Việt và đơn vị | A = `PER_100_POP`, B = `COUNT`; callout `Đơn vị hai nguồn khác nhau: A = PER_100_POP, B = COUNT`; không có checkbox đồng ý gửi AI, chỉ có checkbox xác nhận ánh xạ; chưa tích thì nút chạy bị khóa |
+| 3 | Bỏ trống vai trò `year` ở một nguồn rồi tích xác nhận và chạy | Vẫn chạy; màn 3 có `SCHEMA_COLUMN` mức bảng/cột (`iso3=None, year=None`) trong nhóm Cấu trúc bảng |
+| 4 | Tích xác nhận → `Chạy kiểm tra chất lượng` → `Xem kết quả →` | Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); thanh tiến trình hiện `Đã xử lý 5/5 lô · 155/155 dòng` (hoặc trạng thái dự phòng khi thiếu key/AI lỗi); fallback cho 66 cảnh báo, callout "Chưa thể so sánh giá trị 17.6.1 vì hai nguồn dùng đơn vị khác nhau" |
+| 5 | Màn 3: xem cảnh báo đang mở sẵn / nhóm `Đơn vị & giá trị (1)` | Cảnh báo "Đơn vị khai báo khác nhau" mở sẵn, lý do nêu rõ A/B, nên làm gì, đơn vị khai báo A/B |
+| 6 | Chọn nhóm `Thiếu kỳ`, bấm một cảnh báo "Thiếu năm ở một nguồn" | Có "Vì sao cảnh báo này?", nguồn quyết định, thẻ hàng gốc A/B kèm `source_file` + `source_row`, nguồn thiếu ghi rõ |
 | 7 | Bấm nút AI khi chưa cấu hình key | Vẫn có giải thích; báo dùng phương pháp dự phòng, không mất dữ liệu |
-| 8 | Màn 4: bỏ trống tên người duyệt | Báo lỗi bắt buộc |
-| 9 | Chọn "Bỏ qua" mà không nhập lý do | Báo lỗi bắt buộc lý do |
-| 10 | Nhập tên, chọn "Xác nhận lỗi", ghi | Bảng đã duyệt có dòng mới, thời điểm UTC |
+| 8 | Màn 3 → `Duyệt cảnh báo này →`; để trống tên người duyệt rồi `Ghi quyết định` | Màn 4 mở đúng cảnh báo đó; báo lỗi bắt buộc tên người duyệt |
+| 9 | Nhập tên, chọn "Bỏ qua" mà không nhập lý do | Báo lỗi bắt buộc lý do |
+| 10 | Chọn "Xác nhận lỗi", ghi | Tiến độ tăng, thông báo đã ghi, bảng đã duyệt có dòng mới, thời điểm UTC; bộ lọc Chưa duyệt tự chọn cảnh báo kế tiếp |
 | 11 | Tải `review_queue.csv` và `merged_quality.csv` | Chỉ có cột cho phép; ô bắt đầu bằng `= + - @` bị thêm dấu `'` |
-| 12 | Màn 5 | Hiện bảng nguồn phát hiện từng seed, precision/recall, công bằng, chống chịu, an toàn, giải thích, audit |
-| 13 | Màn 6 → nút "Mở tài liệu toàn màn hình" | Mở tab mới, không còn khung Streamlit |
-| 14 | Tải file có cột email | Bị từ chối, không có dữ liệu nào được gửi đi |
+| 12 | Mục Nâng cao → Màn 5 | Hiện bảng nguồn phát hiện từng seed, precision/recall, công bằng, chống chịu, an toàn, giải thích, audit |
+| 13 | Mục Nâng cao → Màn 6 → nút "Mở tài liệu toàn màn hình" | Mở tab mới, không còn khung Streamlit |
+| 14 | Màn 1 chọn `Tải file của tôi`, tải file có cột email | Bị từ chối, không có dữ liệu nào được gửi đi |
 | 15 | Tải file `A.csv`/`B.csv` theo mục 3 | Gợi ý ánh xạ được tự điền; xác nhận và chạy ra loại cảnh báo như bảng (hoặc theo AI nếu AI đang bật, có ghi nguồn) |
-| 16 | Tải hai file header hoàn toàn lạ (`cot_a,cot_b`) | Nạp được; màn 2 cảnh báo thiếu vai trò; chạy ra `SCHEMA_COLUMN` thay vì crash/chặn |
+| 16 | Tải hai file header hoàn toàn lạ (`cot_a,cot_b`) | Nạp được; màn 2 cảnh báo thiếu vai trò; chạy ra `SCHEMA_COLUMN` thay vì crash/chặn (nhóm Cấu trúc bảng) |
 
 ## 7. Điều tester cần biết trước khi kết luận lỗi
 
@@ -259,7 +259,7 @@ python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsi
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 ```
 
-Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 64 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
+Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 65 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
 223/223, giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (kết quả lịch sử 27/28 lô/lần
 chạy, `rule_fallback` vì dịch vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` ở baseline).
 Với chunking ~20 dòng hiện tại, pair1 trên `data/raw/` có 233 lô/lần chạy; chạy lạnh lại đủ baseline

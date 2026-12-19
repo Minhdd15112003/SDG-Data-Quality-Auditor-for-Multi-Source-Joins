@@ -516,7 +516,7 @@ mức độ <code>BLOCK/REVIEW/INFO</code>, còn mức trong config là mức m�
 chặn sớm vì thiếu cột), bộ đánh giá kiểm 12 kiểu lỗi + 3 bẫy thuộc 6 nhóm, cộng 5 nhóm PII và các
 lỗi nạp file.</p>
 <h2 id="5-ket-qua-mong-oi-tren-ban-deploy">5. Kết quả mong đợi trên bản deploy</h2>
-<p>Nạp cặp mẫu (kiểm tra trên toàn bộ năm có trong file, không lọc khoảng năm):</p>
+<p>Nạp cặp mẫu bằng nút <code>Nạp demo khác đơn vị</code> / <code>Nạp cặp cùng đơn vị</code> (kiểm tra trên toàn bộ năm có trong file, không lọc khoảng năm):</p>
 <table>
 <thead>
 <tr>
@@ -602,33 +602,33 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 <tbody>
 <tr>
 <td>1</td>
-<td>Mở web, chọn màn 1 → <code>pair2</code> → <code>Nạp cặp mẫu</code></td>
-<td>100 / 55 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT</td>
+<td>Mở web, màn 1 → thẻ Demo chính → <code>Nạp demo khác đơn vị</code> → <code>Tiếp: Kiểm tra ánh xạ →</code></td>
+<td>100 / 55 hàng, SHA rút gọn, dòng quét riêng tư ĐẠT, thanh bước sáng ở bước 1</td>
 </tr>
 <tr>
 <td>2</td>
-<td>Màn 2: xem ánh xạ được tự điền sẵn và đơn vị</td>
-<td>A = <code>PER_100_POP</code>, B = <code>COUNT</code>; không có checkbox đồng ý gửi AI, chỉ có checkbox xác nhận ánh xạ; chưa tích thì nút chạy bị khóa</td>
+<td>Màn 2: xem ánh xạ được tự điền sẵn, nhãn vai trò tiếng Việt và đơn vị</td>
+<td>A = <code>PER_100_POP</code>, B = <code>COUNT</code>; callout <code>Đơn vị hai nguồn khác nhau: A = PER_100_POP, B = COUNT</code>; không có checkbox đồng ý gửi AI, chỉ có checkbox xác nhận ánh xạ; chưa tích thì nút chạy bị khóa</td>
 </tr>
 <tr>
 <td>3</td>
 <td>Bỏ trống vai trò <code>year</code> ở một nguồn rồi tích xác nhận và chạy</td>
-<td>Vẫn chạy; màn 3 có <code>SCHEMA_COLUMN</code> mức bảng/cột (<code>iso3=None, year=None</code>)</td>
+<td>Vẫn chạy; màn 3 có <code>SCHEMA_COLUMN</code> mức bảng/cột (<code>iso3=None, year=None</code>) trong nhóm Cấu trúc bảng</td>
 </tr>
 <tr>
 <td>4</td>
-<td>Tích xác nhận → <code>Chạy kiểm tra chất lượng</code></td>
-<td>Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); thanh tiến trình hiện <code>Đã xử lý 5/5 lô · 155/155 dòng</code> (hoặc trạng thái dự phòng khi thiếu key/AI lỗi); fallback cho 66 cảnh báo, banner "So sánh giá trị đang bị chặn: 17.6.1"</td>
+<td>Tích xác nhận → <code>Chạy kiểm tra chất lượng</code> → <code>Xem kết quả →</code></td>
+<td>Banner ghi nguồn phát hiện (AI hoặc quy tắc dự phòng + lý do); thanh tiến trình hiện <code>Đã xử lý 5/5 lô · 155/155 dòng</code> (hoặc trạng thái dự phòng khi thiếu key/AI lỗi); fallback cho 66 cảnh báo, callout "Chưa thể so sánh giá trị 17.6.1 vì hai nguồn dùng đơn vị khác nhau"</td>
 </tr>
 <tr>
 <td>5</td>
-<td>Màn 3: lọc "Đơn vị khai báo khác nhau"</td>
-<td>1 cảnh báo, lý do nêu rõ A/B, hướng xử lý</td>
+<td>Màn 3: xem cảnh báo đang mở sẵn / nhóm <code>Đơn vị &amp; giá trị (1)</code></td>
+<td>Cảnh báo "Đơn vị khai báo khác nhau" mở sẵn, lý do nêu rõ A/B, nên làm gì, đơn vị khai báo A/B</td>
 </tr>
 <tr>
 <td>6</td>
-<td>Mở một cảnh báo "Thiếu năm ở một nguồn"</td>
-<td>Có "Vì sao cảnh báo này?", nguồn quyết định, hai hàng gốc cạnh nhau, <code>source_file</code> + <code>source_row</code></td>
+<td>Chọn nhóm <code>Thiếu kỳ</code>, bấm một cảnh báo "Thiếu năm ở một nguồn"</td>
+<td>Có "Vì sao cảnh báo này?", nguồn quyết định, thẻ hàng gốc A/B kèm <code>source_file</code> + <code>source_row</code>, nguồn thiếu ghi rõ</td>
 </tr>
 <tr>
 <td>7</td>
@@ -637,18 +637,18 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 </tr>
 <tr>
 <td>8</td>
-<td>Màn 4: bỏ trống tên người duyệt</td>
-<td>Báo lỗi bắt buộc</td>
+<td>Màn 3 → <code>Duyệt cảnh báo này →</code>; để trống tên người duyệt rồi <code>Ghi quyết định</code></td>
+<td>Màn 4 mở đúng cảnh báo đó; báo lỗi bắt buộc tên người duyệt</td>
 </tr>
 <tr>
 <td>9</td>
-<td>Chọn "Bỏ qua" mà không nhập lý do</td>
+<td>Nhập tên, chọn "Bỏ qua" mà không nhập lý do</td>
 <td>Báo lỗi bắt buộc lý do</td>
 </tr>
 <tr>
 <td>10</td>
-<td>Nhập tên, chọn "Xác nhận lỗi", ghi</td>
-<td>Bảng đã duyệt có dòng mới, thời điểm UTC</td>
+<td>Chọn "Xác nhận lỗi", ghi</td>
+<td>Tiến độ tăng, thông báo đã ghi, bảng đã duyệt có dòng mới, thời điểm UTC; bộ lọc Chưa duyệt tự chọn cảnh báo kế tiếp</td>
 </tr>
 <tr>
 <td>11</td>
@@ -657,17 +657,17 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 </tr>
 <tr>
 <td>12</td>
-<td>Màn 5</td>
+<td>Mục Nâng cao → Màn 5</td>
 <td>Hiện bảng nguồn phát hiện từng seed, precision/recall, công bằng, chống chịu, an toàn, giải thích, audit</td>
 </tr>
 <tr>
 <td>13</td>
-<td>Màn 6 → nút "Mở tài liệu toàn màn hình"</td>
+<td>Mục Nâng cao → Màn 6 → nút "Mở tài liệu toàn màn hình"</td>
 <td>Mở tab mới, không còn khung Streamlit</td>
 </tr>
 <tr>
 <td>14</td>
-<td>Tải file có cột email</td>
+<td>Màn 1 chọn <code>Tải file của tôi</code>, tải file có cột email</td>
 <td>Bị từ chối, không có dữ liệu nào được gửi đi</td>
 </tr>
 <tr>
@@ -678,7 +678,7 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 <tr>
 <td>16</td>
 <td>Tải hai file header hoàn toàn lạ (<code>cot_a,cot_b</code>)</td>
-<td>Nạp được; màn 2 cảnh báo thiếu vai trò; chạy ra <code>SCHEMA_COLUMN</code> thay vì crash/chặn</td>
+<td>Nạp được; màn 2 cảnh báo thiếu vai trò; chạy ra <code>SCHEMA_COLUMN</code> thay vì crash/chặn (nhóm Cấu trúc bảng)</td>
 </tr>
 </tbody>
 </table>
@@ -713,7 +713,7 @@ python -m pytest -q                    # 64 test quy tắc, tiêm lỗi, AI/fall
 python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI (xem lưu ý số lời gọi AI)
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 </code></pre>
-<p>Kỳ vọng hiện tại: <code>--check</code> 4/4 OK, <code>pytest</code> 64 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
+<p>Kỳ vọng hiện tại: <code>--check</code> 4/4 OK, <code>pytest</code> 65 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
 223/223, giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (kết quả lịch sử 27/28 lô/lần
 chạy, <code>rule_fallback</code> vì dịch vụ AI trả lỗi máy chủ <code>Lỗi AI (InternalServerError)</code> ở baseline).
 Với chunking ~20 dòng hiện tại, pair1 trên <code>data/raw/</code> có 233 lô/lần chạy; chạy lạnh lại đủ baseline

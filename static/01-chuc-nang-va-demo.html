@@ -122,15 +122,15 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 <tbody>
 <tr>
 <td>F1</td>
-<td>Nạp cặp mẫu có sẵn hoặc hai file CSV; chặn dữ liệu cá nhân; hiện số hàng, SHA-256</td>
+<td>Nạp cặp mẫu (pair2 demo chính khác đơn vị, pair1 cùng đơn vị) hoặc hai file CSV; chặn dữ liệu cá nhân; hiện số hàng, SHA-256</td>
 <td>1. Nạp dữ liệu</td>
 <td><code>app.screen_load</code>, <code>load.load_sample_pair</code>, <code>load.scan_upload</code>, <code>privacy.scan_dataframe</code></td>
 </tr>
 <tr>
 <td>F2</td>
-<td>Tự gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị (không bắt buộc cột cố định)</td>
-<td>2. Ánh xạ cột và đơn vị</td>
-<td><code>app.screen_mapping</code>, <code>app._auto_map_loaded</code>, <code>load.suggest_mapping</code>, <code>ai.suggest_mapping</code></td>
+<td>Tự gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị, so sánh đơn vị A/B (không bắt buộc cột cố định)</td>
+<td>2. Ánh xạ &amp; đơn vị</td>
+<td><code>app.screen_mapping</code>, <code>app._auto_map_loaded</code>, <code>load.suggest_mapping</code>, <code>ai.suggest_mapping</code>, <code>ui.compare_units</code></td>
 </tr>
 <tr>
 <td>F3</td>
@@ -177,7 +177,7 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 <tr>
 <td>F10</td>
 <td>Danh sách cần duyệt: bắt buộc người duyệt; quyết định Xác nhận/Bỏ qua/Cần kiểm tra; xuất CSV</td>
-<td>4. Duyệt</td>
+<td>4. Duyệt cảnh báo</td>
 <td><code>app.screen_review</code>, <code>privacy.safe_export</code>, <code>audit.log_event</code></td>
 </tr>
 <tr>
@@ -200,7 +200,7 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <h2 id="2-tung-chuc-nang-lam-gi">2. Từng chức năng làm gì</h2>
 <h3 id="f1-nap-du-lieu-man-1">F1 – Nạp dữ liệu (màn 1)</h3>
 <ul>
-<li>Hai chế độ: chọn <code>pair1</code>/<code>pair2</code> (đọc CSV mẫu trong <code>data/samples/</code> kèm <code>data/samples/manifest.json</code>) hoặc tải hai file CSV. Mẫu UI được cắt từ <code>data/raw/</code> bằng <code>scripts/build_samples.py</code>: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, trần 50 dòng/file (pair1: 50/44 dòng, BLR/TLS/SDN/CUW) và 100 dòng/file (pair2: 100/55 dòng, NGA/ARG/IND/UKR/PLW). <code>data/raw/</code> đầy đủ vẫn dùng cho đánh giá Responsible AI.</li>
+<li>Hai chế độ: <code>Dùng dữ liệu mẫu</code> hoặc <code>Tải file của tôi</code>. Chế độ mẫu hiện hai thẻ: <strong>Demo chính · Hai nguồn khác đơn vị</strong> (<code>pair2</code>, nút <code>Nạp demo khác đơn vị</code>) và <strong>Demo bổ sung · Hai nguồn cùng đơn vị</strong> (<code>pair1</code>, nút <code>Nạp cặp cùng đơn vị</code>). Hai cặp đọc CSV mẫu trong <code>data/samples/</code> kèm <code>data/samples/manifest.json</code>; mẫu UI được cắt từ <code>data/raw/</code> bằng <code>scripts/build_samples.py</code>: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, trần 50 dòng/file (pair1: 50/44 dòng, BLR/TLS/SDN/CUW) và 100 dòng/file (pair2: 100/55 dòng, NGA/ARG/IND/UKR/PLW). <code>data/raw/</code> đầy đủ vẫn dùng cho đánh giá Responsible AI.</li>
 <li>File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người <strong>trước khi</strong> parse.
   Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.</li>
 <li>Giới hạn 20 MB (<code>rules.yaml → max_file_mb</code>), từ chối file rỗng hoặc encoding lạ. CSV luôn có hàng
@@ -208,15 +208,19 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <li>Ngay sau khi nạp, hệ thống tự gợi ý ánh xạ: cặp mẫu dùng từ đồng nghĩa + kiểu mã trong meta;
   file tải lên gọi AI với header + tối đa 5 dòng mẫu. Nếu AI lỗi/không có key thì giữ gợi ý mặc
   định (có thể rỗng) để người dùng sửa tay ở màn 2, không chặn nạp.</li>
-<li>Hiển thị số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối chiếu với manifest.</li>
+<li>Hiển thị hai thẻ nguồn A/B: số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối
+  chiếu với manifest. Nút <code>Tiếp: Kiểm tra ánh xạ →</code> sang màn 2 (không tự chuyển màn).</li>
 <li>Ghi chú rõ: ánh xạ gửi header + 5 dòng mẫu; phát hiện gửi dữ liệu đã ánh xạ tới AI, không có
   checkbox đồng ý gửi AI riêng.</li>
 </ul>
-<h3 id="f2-anh-xa-cot-va-on-vi-man-2">F2 – Ánh xạ cột và đơn vị (màn 2)</h3>
+<h3 id="f2-anh-xa-on-vi-man-2">F2 – Ánh xạ &amp; đơn vị (màn 2)</h3>
 <ul>
-<li>Bảy selectbox ánh xạ (khóa nội bộ <code>entity_code, entity_name, year, value, indicator,
-  dimensions, unit</code>), <strong>không hiện nhãn vai trò</strong> trên giao diện; mỗi dropdown chỉ hiện tên cột
-  thật trong file CSV (kể cả cặp mẫu: <code>geoAreaCode</code>, <code>countryiso3code</code>, <code>value</code>, …).</li>
+<li>Bảy selectbox ánh xạ có <strong>nhãn vai trò tiếng Việt</strong> (Mã địa phương, Tên địa phương, Năm, Giá trị,
+  Cột chỉ tiêu, Cột chiều phân tổ, Cột đơn vị; khóa nội bộ <code>entity_code, entity_name, year, value,
+  indicator, dimensions, unit</code>); trong mỗi dropdown là tên cột thật trong file CSV (kể cả cặp mẫu:
+  <code>geoAreaCode</code>, <code>countryiso3code</code>, <code>value</code>, …).</li>
+<li>Hộp so sánh đơn vị A/B ngay dưới hai thẻ: cùng đơn vị / khác đơn vị (nêu rõ A = …, B = …, cảnh
+  báo sẽ chặn so sánh giá trị) / chưa đủ đơn vị.</li>
 <li>Gợi ý mặc định ban đầu do bước tự ánh xạ điền sẵn; từ đồng nghĩa vẫn nhận <code>gia_tri</code> là <code>value</code>.
   Người dùng có thể sửa bất kỳ selectbox nào. Cặp mẫu giữ trống <code>indicator</code>/<code>dimensions</code> để dùng
   chỉ tiêu chung của cặp và khóa ghép không lệch.</li>
@@ -347,21 +351,36 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
 <h3 id="f9-xem-ket-qua-man-3">F9 – Xem kết quả (màn 3)</h3>
 <ul>
 <li>Thẻ tổng quan: nguồn phát hiện (AI kèm model/prompt/lô hoặc quy tắc dự phòng kèm lý do), số
-  cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join, cảnh báo nếu so sánh đang
-  bị chặn.</li>
-<li>Bảng cảnh báo có cột <strong>Loại lỗi</strong> (tên tiếng Việt), <strong>Nguồn</strong> (<code>AI</code> / <code>quy tắc dự phòng</code>) và
-  <strong>Lý do</strong> rút gọn.</li>
-<li>Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" lấy từ <code>explain_alert_rule</code>; nếu
-  cảnh báo do AI thì dùng <code>evidence.ai_reason</code>, nếu dự phòng thì sinh từ bằng chứng; bên phải là
-  số liệu hai nguồn; dưới là hàng gốc hai nguồn cạnh nhau; bằng chứng và ngưỡng trong expander.</li>
-<li>Nút AI chỉ viết lại thành đoạn văn dài hơn, không cần để hiểu lý do.</li>
-<li>Bảng xếp hạng loại <code>BLOCK</code>/<code>MISSING</code> (gồm cả mức <code>BLOCK</code> do AI chọn), expander lý do bị loại.</li>
+  cảnh báo, BLOCK · Chặn, REVIEW · Cần duyệt, số khóa ghép được, số dòng mất khi inner join.</li>
+<li>Nếu so sánh đang bị chặn: callout nổi bật nêu đơn vị A/B (<code>PER_100_POP</code> vs <code>COUNT</code>) và nút
+  <code>Xem cảnh báo đơn vị</code>; cảnh báo <code>UNIT_DECLARED_MISMATCH</code> (hoặc mục đầu) được mở sẵn.</li>
+<li>Hàng nút lọc theo nhóm lỗi kèm số lượng: <strong>Tất cả</strong>, <strong>Thiếu kỳ</strong>, <strong>Đơn vị &amp; giá trị</strong>, <strong>Sai
+  khóa</strong>, <strong>Cấu trúc bảng</strong>; expander "Bộ lọc nâng cao" gồm loại lỗi chi tiết, mức độ, ISO3, năm.</li>
+<li>Bố cục hai cột: trái là bảng cảnh báo chọn từng dòng (Mức, Loại lỗi, Phạm vi, Lý do ngắn, sắp
+  xếp BLOCK trước); phải là thẻ chi tiết:</li>
+<li>nhãn mức độ + nguồn quyết định, tên loại lỗi tiếng Việt, phạm vi, <code>alert_id</code>, mã quy tắc;</li>
+<li>"Vì sao cảnh báo này?" + "Nên làm gì?" lấy từ <code>explain_alert_rule</code> (cảnh báo AI dùng
+    <code>evidence.ai_reason</code>);</li>
+<li><strong>Hàng gốc hai nguồn</strong> dạng hai thẻ A/B: file + dòng CSV, mã/tên gốc, năm, giá trị gốc, đơn vị;
+    nguồn không có hàng được ghi rõ; cảnh báo đơn vị hiện đơn vị khai báo A/B;</li>
+<li><strong>Số liệu đối chiếu</strong> hai nguồn, chênh lệch nếu <code>VALUE_DIFF</code>, <code>quality_flag</code>;</li>
+<li>nút <code>Duyệt cảnh báo này →</code> (sang màn 4 với cảnh báo chọn sẵn), nút AI viết lại giải thích,
+    expander "Bằng chứng kỹ thuật &amp; ngưỡng".</li>
+<li>Expander cuối trang "Bảng xếp hạng sau khi loại dòng lỗi" (<code>BLOCK</code>/<code>MISSING</code>, gồm cả <code>BLOCK</code> do
+  AI chọn) kèm bảng lý do bị loại.</li>
 </ul>
-<h3 id="f10-duyet-man-4">F10 – Duyệt (màn 4)</h3>
+<h3 id="f10-duyet-canh-bao-man-4">F10 – Duyệt cảnh báo (màn 4)</h3>
 <ul>
+<li>Tiến độ <code>Đã duyệt X/Y</code>, tên người duyệt nhập một lần đầu màn; lọc danh sách <code>Chưa duyệt</code> /
+  <code>Đã duyệt</code> / <code>Tất cả</code> kèm số lượng.</li>
+<li>Bố cục hai cột: trái là danh sách chọn từng dòng (Trạng thái, Mức, Loại lỗi, Phạm vi); phải là
+  thẻ cảnh báo đang chọn với lý do, hàng gốc hai nguồn và form quyết định. Cảnh báo được chọn sẵn
+  khi bấm <code>Duyệt cảnh báo này →</code> ở màn 3.</li>
 <li>Bắt buộc tên người duyệt; "Bỏ qua" bắt buộc lý do.</li>
-<li>Quyết định: Xác nhận lỗi / Bỏ qua / Cần kiểm tra thêm; lưu thời điểm UTC.</li>
+<li>Quyết định: Xác nhận lỗi / Bỏ qua / Cần kiểm tra thêm; lưu thời điểm UTC. Ghi xong tự chọn cảnh
+  báo chưa duyệt kế tiếp nếu đang lọc <code>Chưa duyệt</code>.</li>
 <li>Ghi audit <code>review</code> (alert_id, decision, reviewer).</li>
+<li>Nạp dữ liệu mới hoặc chạy kiểm tra mới đặt lại danh sách duyệt, bộ lọc và cảnh báo đang chọn.</li>
 <li>Xuất danh sách duyệt và bảng ghép <code>merged_quality.csv</code> qua <code>privacy.safe_export</code>:
   chỉ cột cho phép, vô hiệu hóa công thức <code>= + - @</code>.</li>
 </ul>
@@ -411,60 +430,63 @@ Demo ca hai bảng dùng đơn vị khác nhau.</p>
 <tr>
 <td>"Tải hai bảng CSV"</td>
 <td>F1, F2, F3</td>
-<td>Màn 1 chọn <code>pair2</code> → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận</td>
-<td>100 hàng A, 55 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn</td>
+<td>Màn 1 bấm <code>Nạp demo khác đơn vị</code> (pair2) hoặc tải hai CSV → <code>Tiếp: Kiểm tra ánh xạ →</code>; màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận</td>
+<td>100 hàng A, 55 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn, callout đơn vị A/B</td>
 </tr>
 <tr>
 <td>"phát hiện lỗi khi ghép"</td>
 <td>F4–F8</td>
-<td>Màn 2 bấm "Chạy kiểm tra chất lượng"</td>
+<td>Màn 2 bấm "Chạy kiểm tra chất lượng" rồi <code>Xem kết quả →</code></td>
 <td>66 cảnh báo: 1 BLOCK, 65 REVIEW; 43 khóa ghép được; 69 dòng mất nếu inner join; tiến trình 5 lô/155 dòng</td>
 </tr>
 <tr>
 <td>"hiện hàng gốc"</td>
 <td>F9</td>
 <td>Màn 3 chọn một cảnh báo</td>
-<td>Bảng hàng gốc hai nguồn cạnh nhau, kèm <code>source_file</code> + <code>source_row</code></td>
+<td>Thẻ hàng gốc hai nguồn A/B, kèm <code>source_file</code> + <code>source_row</code></td>
 </tr>
 <tr>
 <td>"loại lỗi"</td>
 <td>F9 (nhãn từ F12)</td>
 <td>Bảng cảnh báo và tiêu đề chi tiết</td>
-<td>Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc</td>
+<td>Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc; lọc theo nhóm lỗi</td>
 </tr>
 <tr>
 <td>"danh sách cần duyệt"</td>
 <td>F10</td>
-<td>Màn 4 nhập người duyệt, chọn quyết định, ghi</td>
-<td>Bảng đã duyệt + 2 nút xuất CSV</td>
+<td>Màn 3 bấm <code>Duyệt cảnh báo này →</code> (hoặc mở màn 4), nhập người duyệt, chọn quyết định, ghi</td>
+<td>Tiến độ, bảng đã duyệt + 2 nút xuất CSV</td>
 </tr>
 <tr>
 <td>"hai bảng dùng đơn vị khác nhau"</td>
 <td>F6 + F8 + F9</td>
 <td><code>pair2</code>: A = <code>PER_100_POP</code>, B = <code>COUNT</code></td>
-<td><code>UNIT_DECLARED_MISMATCH</code> (BLOCK), banner "So sánh giá trị đang bị chặn: 17.6.1", không có <code>VALUE_DIFF</code> cho chỉ tiêu này</td>
+<td>Callout ở màn 2; màn 3 banner "Chưa thể so sánh giá trị 17.6.1 vì hai nguồn dùng đơn vị khác nhau", <code>UNIT_DECLARED_MISMATCH</code> (BLOCK) mở sẵn, không có <code>VALUE_DIFF</code> cho chỉ tiêu này</td>
 </tr>
 </tbody>
 </table>
 <h2 id="4-kich-ban-demo-3-phut-pair2">4. Kịch bản demo 3 phút (pair2)</h2>
-<pre><code class="language-text">Màn 1: chọn pair2 → Nạp cặp mẫu
+<pre><code class="language-text">Màn 1: bấm &quot;Nạp demo khác đơn vị&quot; (thẻ Demo chính · Hai nguồn khác đơn vị)
   → A: un_it_net_bbnd.csv 100 hàng; B: wb_it_net_bbnd.csv 55 hàng
   → SHA A b02f7556583f…, SHA B a6fd56a4d62c…; quét riêng tư ĐẠT
+  → bấm &quot;Tiếp: Kiểm tra ánh xạ →&quot;
 
 Màn 2: đơn vị A = PER_100_POP, B = COUNT
+  → callout: &quot;Đơn vị hai nguồn khác nhau: A = PER_100_POP, B = COUNT&quot;
   → tích &quot;Tôi đã kiểm tra và xác nhận…&quot; → Chạy kiểm tra chất lượng
   → thanh tiến trình: Đã xử lý 5/5 lô · 155/155 dòng (4/5 lô nếu AI lỗi giữa chừng)
-  → 66 cảnh báo (1 BLOCK, 65 REVIEW)
+  → 66 cảnh báo (1 BLOCK, 65 REVIEW) → bấm &quot;Xem kết quả →&quot;
 
-Màn 3: lọc &quot;Đơn vị khai báo khác nhau&quot;
+Màn 3: banner chặn so sánh, cảnh báo &quot;Đơn vị khai báo khác nhau&quot; mở sẵn
   → lý do: &quot;Chỉ tiêu '17.6.1' được khai báo đơn vị A = PER_100_POP, B = COUNT.&quot;
-  → hướng xử lý: chọn đúng đơn vị / quy đổi trước khi so sánh
-  → chọn một cảnh báo &quot;Thiếu năm ở một nguồn&quot; để xem hai hàng gốc
+  → nên làm gì: chọn đúng đơn vị / quy đổi trước khi so sánh
+  → bấm nhóm &quot;Thiếu kỳ&quot;, chọn một cảnh báo &quot;Thiếu năm ở một nguồn&quot; để xem hai hàng gốc
+  → bấm &quot;Duyệt cảnh báo này →&quot;
 
 Màn 4: nhập &quot;Nguyen Van A&quot; → chọn &quot;Xác nhận lỗi&quot; → Ghi quyết định
   → tải review_queue.csv và merged_quality.csv
 
-Màn 5: xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
+Màn 5 (Nâng cao): xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
 </code></pre>
 <p>Phân bố cảnh báo thật của pair2 trên snapshot hiện tại:</p>
 <table>
@@ -545,7 +567,7 @@ python -m pytest -q
 # Sinh lại metrics + báo cáo Responsible AI
 python scripts/run_eval.py
 </code></pre>
-<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 64 passed; báo cáo ghi 6 nhóm lỗi,
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 65 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
 Lưu ý: <code>reports/</code> đang commit là kết quả lịch sử (27/28 lô/lần chạy, <code>rule_fallback</code>); chunking
 ~20 dòng hiện tại tạo 233 lô/lần chạy trên <code>data/raw/</code> pair1, tức khoảng 2.097 lời gọi AI cho một

@@ -9,6 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from src import ai, ai_detect, audit
 from src.load import load_sample_pair
+from src.ui import ROLE_LABELS
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
 
@@ -30,11 +31,11 @@ def test_sample_load_auto_maps_without_ai_consent(monkeypatch) -> None:
     at.run()
     assert not at.exception
 
-    load_button = next(b for b in at.button if "Nạp cặp mẫu" in b.label)
+    load_button = next(b for b in at.button if "Nạp cặp cùng đơn vị" in b.label)
     load_button.click().run()
     assert not at.exception
 
-    at.sidebar.radio[0].set_value("2. Ánh xạ cột và đơn vị").run()
+    at.sidebar.radio[0].set_value("2. Ánh xạ & đơn vị").run()
     assert not at.exception
     selects = {s.key: s for s in at.selectbox}
     assert selects["map_a_entity_code"].value == "geoAreaCode"
@@ -43,7 +44,9 @@ def test_sample_load_auto_maps_without_ai_consent(monkeypatch) -> None:
     assert "geoAreaCode" in selects["map_a_entity_code"].options
     assert "geoAreaCode" in selects["map_a_value"].options
     assert "entity_code_raw" not in selects["map_a_entity_code"].options
-    assert all(s.label == "Chọn cột trong file CSV" for k, s in selects.items() if k.startswith("map_"))
+    for role, label in ROLE_LABELS.items():
+        assert selects[f"map_a_{role}"].label == label
+        assert selects[f"map_b_{role}"].label == label
     assert selects["scheme_a"].value == "m49"
     assert selects["scheme_b"].value == "iso3"
 
@@ -90,8 +93,8 @@ def test_api_error_progress_and_fallback(monkeypatch, tmp_path, fail_first) -> N
     at = AppTest.from_file(APP, default_timeout=60)
     at.run()
     assert not at.exception
-    next(b for b in at.button if "Nạp cặp mẫu" in b.label).click().run()
-    at.sidebar.radio[0].set_value("2. Ánh xạ cột và đơn vị").run()
+    next(b for b in at.button if "Nạp cặp cùng đơn vị" in b.label).click().run()
+    at.sidebar.radio[0].set_value("2. Ánh xạ & đơn vị").run()
     at.checkbox[0].check().run()
     next(b for b in at.button if "Chạy kiểm tra chất lượng" in b.label).click().run()
     assert not at.exception
@@ -105,3 +108,71 @@ def test_api_error_progress_and_fallback(monkeypatch, tmp_path, fail_first) -> N
     warning_text = " ".join(str(w.value) for w in at.warning)
     assert "quy tắc dự phòng" in warning_text
     assert "Lỗi AI (RuntimeError)" in warning_text
+
+
+def _all_text(at) -> str:
+    parts = []
+    for name in ("markdown", "caption", "info", "warning", "success", "error", "header", "subheader"):
+        for item in getattr(at, name, []) or []:
+            parts.append(str(getattr(item, "value", item)))
+    return " ".join(parts)
+
+
+def test_pair2_unit_mismatch_demo_flow(monkeypatch) -> None:
+    monkeypatch.setenv("AI_KEY", "")
+    monkeypatch.setattr(audit, "log_event", lambda *args, **kwargs: None)
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    assert not at.exception
+
+    next(b for b in at.button if "Nạp demo khác đơn vị" in b.label).click().run()
+    assert not at.exception
+    next(b for b in at.button if "Tiếp: Kiểm tra ánh xạ" in b.label).click().run()
+    assert not at.exception
+
+    text = _all_text(at)
+    assert "Đơn vị hai nguồn khác nhau: A = PER_100_POP, B = COUNT" in text
+    inputs = {t.key: t for t in at.text_input}
+    assert inputs["unit_a"].value == "PER_100_POP"
+    assert inputs["unit_b"].value == "COUNT"
+
+    at.checkbox[0].check().run()
+    next(b for b in at.button if "Chạy kiểm tra chất lượng" in b.label).click().run()
+    assert not at.exception
+    next(b for b in at.button if "Xem kết quả" in b.label).click().run()
+    assert not at.exception
+
+    text = _all_text(at)
+    assert "Chưa thể so sánh giá trị 17.6.1" in text
+    assert "PER_100_POP" in text and "COUNT" in text
+    button_labels = [b.label for b in at.button]
+    assert any("Đơn vị & giá trị (1)" in label for label in button_labels)
+    assert "Đơn vị khai báo khác nhau" in text
+    assert "PER_100_POP" in text
+
+    next(b for b in at.button if "Duyệt cảnh báo này" in b.label).click().run()
+    assert not at.exception
+    assert "4. Duyệt cảnh báo" in _all_text(at)
+
+    save = next(b for b in at.button if "Ghi quyết định" in b.label)
+    save.click().run()
+    assert not at.exception
+    assert any("Bắt buộc nhập tên người duyệt." in str(e.value) for e in at.error)
+
+    reviewer = next(t for t in at.text_input if t.label == "Tên người duyệt *")
+    reviewer.set_value("Nguyen Van A")
+    decision = next(r for r in at.radio if r.label == "Quyết định")
+    decision.set_value("Bỏ qua").run()
+    assert not at.exception
+    next(b for b in at.button if "Ghi quyết định" in b.label).click().run()
+    assert not at.exception
+    assert any("Bỏ qua bắt buộc ghi lý do." in str(e.value) for e in at.error)
+
+    decision = next(r for r in at.radio if r.label == "Quyết định")
+    decision.set_value("Xác nhận lỗi").run()
+    assert not at.exception
+    next(b for b in at.button if "Ghi quyết định" in b.label).click().run()
+    assert not at.exception
+    assert any("Đã ghi quyết định" in str(s.value) for s in at.success)
+    assert "Đã duyệt 1/" in at.progress[0].text

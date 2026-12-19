@@ -24,6 +24,7 @@ Python 3.11+; venv ở `.venv`. Cấu hình qua `.env` (`AI_KEY`, `AI_API`, `MOD
 | Đường dẫn | Vai trò |
 | --- | --- |
 | `app.py` | Giao diện Streamlit 6 màn (`screen_load`, `screen_mapping`, `screen_results`, `screen_review`, `screen_evaluation`, `screen_docs`). ~38 KB — chỉ đọc phần cần sửa. |
+| `src/ui.py` | Token/CSS theme, nhãn vai trò cột, thanh bước, thẻ cảnh báo, so sánh đơn vị và bảng giá trị gốc dùng chung cho `app.py`. |
 | `src/load.py` | Đọc CSV, ánh xạ cột, nạp cặp dữ liệu mẫu. |
 | `src/normalize.py` | Chuẩn hoá bảng thô về schema chung. |
 | `src/keys.py` | Chuẩn hoá mã/tên quốc gia → ISO3 (M49 đệm 3 số, `pycountry`). |

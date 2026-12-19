@@ -8,8 +8,8 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 
 | Mã | Chức năng | Màn hình | Cài đặt chính |
 | --- | --- | --- | --- |
-| F1 | Nạp cặp mẫu có sẵn hoặc hai file CSV; chặn dữ liệu cá nhân; hiện số hàng, SHA-256 | 1. Nạp dữ liệu | `app.screen_load`, `load.load_sample_pair`, `load.scan_upload`, `privacy.scan_dataframe` |
-| F2 | Tự gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị (không bắt buộc cột cố định) | 2. Ánh xạ cột và đơn vị | `app.screen_mapping`, `app._auto_map_loaded`, `load.suggest_mapping`, `ai.suggest_mapping` |
+| F1 | Nạp cặp mẫu (pair2 demo chính khác đơn vị, pair1 cùng đơn vị) hoặc hai file CSV; chặn dữ liệu cá nhân; hiện số hàng, SHA-256 | 1. Nạp dữ liệu | `app.screen_load`, `load.load_sample_pair`, `load.scan_upload`, `privacy.scan_dataframe` |
+| F2 | Tự gợi ý / xác nhận ánh xạ cột, kiểu mã địa phương, đơn vị, so sánh đơn vị A/B (không bắt buộc cột cố định) | 2. Ánh xạ & đơn vị | `app.screen_mapping`, `app._auto_map_loaded`, `load.suggest_mapping`, `ai.suggest_mapping`, `ui.compare_units` |
 | F3 | Chuẩn hóa hai bảng về cùng schema, đổi M49/ISO2/ISO3 → ISO3, parse số/năm/chiều | nền | `load.frame_from_mapping`, `normalize.normalize_frame`, `keys.normalize_code` |
 | F4 | AI phát hiện lỗi từ dữ liệu thô, tự chọn `rule_id` + mức độ; kiểm tra và fallback toàn lần chạy | 3. Kết quả | `ai_detect.detect_with_ai`, `ai_detect._validate_alerts` |
 | F5 | Lỗi khóa: không ánh xạ, mã–tên lệch, sai định dạng, trùng khóa (AI hoặc quy tắc dự phòng) | 3. Kết quả | `rules.key_alerts`, `rules.duplicate_alerts`, `keys.iso3_from_name` |
@@ -17,7 +17,7 @@ thì con số có thể thay đổi, nhưng luồng và loại cảnh báo giữ
 | F7 | Lỗi đơn vị/giá trị/schema: khai báo khác nhau, sai bậc, % ngoài 0–100, lệch lớn, thiếu cột | 3. Kết quả | `rules.unit_alerts`, `rules.value_alerts`, `rules.schema_alerts` |
 | F8 | Ghép ngoài, chống nhân dòng khi trùng khóa, gắn `quality_flag` + lý do, tính dòng mất nếu inner join | 3. Kết quả | `merge.outer_join`, `merge.deduplicate`, `rules.apply_quality_flags` |
 | F9 | Duyệt kết quả: lọc, xem hàng gốc hai nguồn, lý do AI/quy tắc, bằng chứng, bảng xếp hạng, AI tùy chọn | 3. Kết quả | `app.screen_results`, `rules.explain_alert_rule` |
-| F10 | Danh sách cần duyệt: bắt buộc người duyệt; quyết định Xác nhận/Bỏ qua/Cần kiểm tra; xuất CSV | 4. Duyệt | `app.screen_review`, `privacy.safe_export`, `audit.log_event` |
+| F10 | Danh sách cần duyệt: bắt buộc người duyệt; quyết định Xác nhận/Bỏ qua/Cần kiểm tra; xuất CSV | 4. Duyệt cảnh báo | `app.screen_review`, `privacy.safe_export`, `audit.log_event` |
 | F11 | Đánh giá Responsible AI: tiêm lỗi có đáp án, precision/recall, công bằng, chống chịu, riêng tư, an toàn, giải thích, audit, nguồn phát hiện từng seed | 5. Đánh giá | `inject.inject_pair`, `evaluate.run_all`, `scripts/run_eval.py` |
 | F12 | Quản trị: snapshot + manifest, nhật ký append-only, cache AI, quyết định AI theo seed, phiên bản quy tắc | nền + 5 | `scripts/fetch_data.py`, `audit.log_event`, `ai` cache, `reports/ai_decisions/`, `config/rules.yaml` |
 
@@ -29,7 +29,7 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
 
 ### F1 – Nạp dữ liệu (màn 1)
 
-- Hai chế độ: chọn `pair1`/`pair2` (đọc CSV mẫu trong `data/samples/` kèm `data/samples/manifest.json`) hoặc tải hai file CSV. Mẫu UI được cắt từ `data/raw/` bằng `scripts/build_samples.py`: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, trần 50 dòng/file (pair1: 50/44 dòng, BLR/TLS/SDN/CUW) và 100 dòng/file (pair2: 100/55 dòng, NGA/ARG/IND/UKR/PLW). `data/raw/` đầy đủ vẫn dùng cho đánh giá Responsible AI.
+- Hai chế độ: `Dùng dữ liệu mẫu` hoặc `Tải file của tôi`. Chế độ mẫu hiện hai thẻ: **Demo chính · Hai nguồn khác đơn vị** (`pair2`, nút `Nạp demo khác đơn vị`) và **Demo bổ sung · Hai nguồn cùng đơn vị** (`pair1`, nút `Nạp cặp cùng đơn vị`). Hai cặp đọc CSV mẫu trong `data/samples/` kèm `data/samples/manifest.json`; mẫu UI được cắt từ `data/raw/` bằng `scripts/build_samples.py`: giữ trọn mọi năm của các quốc gia có mặt ở cả hai nguồn, trải nhiều châu lục, trần 50 dòng/file (pair1: 50/44 dòng, BLR/TLS/SDN/CUW) và 100 dòng/file (pair2: 100/55 dòng, NGA/ARG/IND/UKR/PLW). `data/raw/` đầy đủ vẫn dùng cho đánh giá Responsible AI.
 - File tải lên bị quét email, số điện thoại, số định danh, ngày sinh, tên người **trước khi** parse.
   Phát hiện là từ chối, không gọi AI, không gửi dữ liệu ra ngoài.
 - Giới hạn 20 MB (`rules.yaml → max_file_mb`), từ chối file rỗng hoặc encoding lạ. CSV luôn có hàng
@@ -37,15 +37,19 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.
 - Ngay sau khi nạp, hệ thống tự gợi ý ánh xạ: cặp mẫu dùng từ đồng nghĩa + kiểu mã trong meta;
   file tải lên gọi AI với header + tối đa 5 dòng mẫu. Nếu AI lỗi/không có key thì giữ gợi ý mặc
   định (có thể rỗng) để người dùng sửa tay ở màn 2, không chặn nạp.
-- Hiển thị số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối chiếu với manifest.
+- Hiển thị hai thẻ nguồn A/B: số hàng, SHA-256 rút gọn, kết quả quét riêng tư. SHA dùng để đối
+  chiếu với manifest. Nút `Tiếp: Kiểm tra ánh xạ →` sang màn 2 (không tự chuyển màn).
 - Ghi chú rõ: ánh xạ gửi header + 5 dòng mẫu; phát hiện gửi dữ liệu đã ánh xạ tới AI, không có
   checkbox đồng ý gửi AI riêng.
 
-### F2 – Ánh xạ cột và đơn vị (màn 2)
+### F2 – Ánh xạ & đơn vị (màn 2)
 
-- Bảy selectbox ánh xạ (khóa nội bộ `entity_code, entity_name, year, value, indicator,
-  dimensions, unit`), **không hiện nhãn vai trò** trên giao diện; mỗi dropdown chỉ hiện tên cột
-  thật trong file CSV (kể cả cặp mẫu: `geoAreaCode`, `countryiso3code`, `value`, …).
+- Bảy selectbox ánh xạ có **nhãn vai trò tiếng Việt** (Mã địa phương, Tên địa phương, Năm, Giá trị,
+  Cột chỉ tiêu, Cột chiều phân tổ, Cột đơn vị; khóa nội bộ `entity_code, entity_name, year, value,
+  indicator, dimensions, unit`); trong mỗi dropdown là tên cột thật trong file CSV (kể cả cặp mẫu:
+  `geoAreaCode`, `countryiso3code`, `value`, …).
+- Hộp so sánh đơn vị A/B ngay dưới hai thẻ: cùng đơn vị / khác đơn vị (nêu rõ A = …, B = …, cảnh
+  báo sẽ chặn so sánh giá trị) / chưa đủ đơn vị.
 - Gợi ý mặc định ban đầu do bước tự ánh xạ điền sẵn; từ đồng nghĩa vẫn nhận `gia_tri` là `value`.
   Người dùng có thể sửa bất kỳ selectbox nào. Cặp mẫu giữ trống `indicator`/`dimensions` để dùng
   chỉ tiêu chung của cặp và khóa ghép không lệch.
@@ -118,21 +122,36 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
 ### F9 – Xem kết quả (màn 3)
 
 - Thẻ tổng quan: nguồn phát hiện (AI kèm model/prompt/lô hoặc quy tắc dự phòng kèm lý do), số
-  cảnh báo, BLOCK/REVIEW, số khóa ghép được, số dòng mất khi inner join, cảnh báo nếu so sánh đang
-  bị chặn.
-- Bảng cảnh báo có cột **Loại lỗi** (tên tiếng Việt), **Nguồn** (`AI` / `quy tắc dự phòng`) và
-  **Lý do** rút gọn.
-- Mở một cảnh báo: khối "Vì sao cảnh báo này?" + "Hướng xử lý" lấy từ `explain_alert_rule`; nếu
-  cảnh báo do AI thì dùng `evidence.ai_reason`, nếu dự phòng thì sinh từ bằng chứng; bên phải là
-  số liệu hai nguồn; dưới là hàng gốc hai nguồn cạnh nhau; bằng chứng và ngưỡng trong expander.
-- Nút AI chỉ viết lại thành đoạn văn dài hơn, không cần để hiểu lý do.
-- Bảng xếp hạng loại `BLOCK`/`MISSING` (gồm cả mức `BLOCK` do AI chọn), expander lý do bị loại.
+  cảnh báo, BLOCK · Chặn, REVIEW · Cần duyệt, số khóa ghép được, số dòng mất khi inner join.
+- Nếu so sánh đang bị chặn: callout nổi bật nêu đơn vị A/B (`PER_100_POP` vs `COUNT`) và nút
+  `Xem cảnh báo đơn vị`; cảnh báo `UNIT_DECLARED_MISMATCH` (hoặc mục đầu) được mở sẵn.
+- Hàng nút lọc theo nhóm lỗi kèm số lượng: **Tất cả**, **Thiếu kỳ**, **Đơn vị & giá trị**, **Sai
+  khóa**, **Cấu trúc bảng**; expander "Bộ lọc nâng cao" gồm loại lỗi chi tiết, mức độ, ISO3, năm.
+- Bố cục hai cột: trái là bảng cảnh báo chọn từng dòng (Mức, Loại lỗi, Phạm vi, Lý do ngắn, sắp
+  xếp BLOCK trước); phải là thẻ chi tiết:
+  - nhãn mức độ + nguồn quyết định, tên loại lỗi tiếng Việt, phạm vi, `alert_id`, mã quy tắc;
+  - "Vì sao cảnh báo này?" + "Nên làm gì?" lấy từ `explain_alert_rule` (cảnh báo AI dùng
+    `evidence.ai_reason`);
+  - **Hàng gốc hai nguồn** dạng hai thẻ A/B: file + dòng CSV, mã/tên gốc, năm, giá trị gốc, đơn vị;
+    nguồn không có hàng được ghi rõ; cảnh báo đơn vị hiện đơn vị khai báo A/B;
+  - **Số liệu đối chiếu** hai nguồn, chênh lệch nếu `VALUE_DIFF`, `quality_flag`;
+  - nút `Duyệt cảnh báo này →` (sang màn 4 với cảnh báo chọn sẵn), nút AI viết lại giải thích,
+    expander "Bằng chứng kỹ thuật & ngưỡng".
+- Expander cuối trang "Bảng xếp hạng sau khi loại dòng lỗi" (`BLOCK`/`MISSING`, gồm cả `BLOCK` do
+  AI chọn) kèm bảng lý do bị loại.
 
-### F10 – Duyệt (màn 4)
+### F10 – Duyệt cảnh báo (màn 4)
 
+- Tiến độ `Đã duyệt X/Y`, tên người duyệt nhập một lần đầu màn; lọc danh sách `Chưa duyệt` /
+  `Đã duyệt` / `Tất cả` kèm số lượng.
+- Bố cục hai cột: trái là danh sách chọn từng dòng (Trạng thái, Mức, Loại lỗi, Phạm vi); phải là
+  thẻ cảnh báo đang chọn với lý do, hàng gốc hai nguồn và form quyết định. Cảnh báo được chọn sẵn
+  khi bấm `Duyệt cảnh báo này →` ở màn 3.
 - Bắt buộc tên người duyệt; "Bỏ qua" bắt buộc lý do.
-- Quyết định: Xác nhận lỗi / Bỏ qua / Cần kiểm tra thêm; lưu thời điểm UTC.
+- Quyết định: Xác nhận lỗi / Bỏ qua / Cần kiểm tra thêm; lưu thời điểm UTC. Ghi xong tự chọn cảnh
+  báo chưa duyệt kế tiếp nếu đang lọc `Chưa duyệt`.
 - Ghi audit `review` (alert_id, decision, reviewer).
+- Nạp dữ liệu mới hoặc chạy kiểm tra mới đặt lại danh sách duyệt, bộ lọc và cảnh báo đang chọn.
 - Xuất danh sách duyệt và bảng ghép `merged_quality.csv` qua `privacy.safe_export`:
   chỉ cột cho phép, vô hiệu hóa công thức `= + - @`.
 
@@ -172,34 +191,37 @@ Câu mô tả demo:
 
 | Phần của câu | Chức năng | Thao tác trên giao diện | Kết quả thấy được |
 | --- | --- | --- | --- |
-| "Tải hai bảng CSV" | F1, F2, F3 | Màn 1 chọn `pair2` → "Nạp cặp mẫu" (hoặc tải hai CSV); màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận | 100 hàng A, 55 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn |
-| "phát hiện lỗi khi ghép" | F4–F8 | Màn 2 bấm "Chạy kiểm tra chất lượng" | 66 cảnh báo: 1 BLOCK, 65 REVIEW; 43 khóa ghép được; 69 dòng mất nếu inner join; tiến trình 5 lô/155 dòng |
-| "hiện hàng gốc" | F9 | Màn 3 chọn một cảnh báo | Bảng hàng gốc hai nguồn cạnh nhau, kèm `source_file` + `source_row` |
-| "loại lỗi" | F9 (nhãn từ F12) | Bảng cảnh báo và tiêu đề chi tiết | Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc |
-| "danh sách cần duyệt" | F10 | Màn 4 nhập người duyệt, chọn quyết định, ghi | Bảng đã duyệt + 2 nút xuất CSV |
-| "hai bảng dùng đơn vị khác nhau" | F6 + F8 + F9 | `pair2`: A = `PER_100_POP`, B = `COUNT` | `UNIT_DECLARED_MISMATCH` (BLOCK), banner "So sánh giá trị đang bị chặn: 17.6.1", không có `VALUE_DIFF` cho chỉ tiêu này |
+| "Tải hai bảng CSV" | F1, F2, F3 | Màn 1 bấm `Nạp demo khác đơn vị` (pair2) hoặc tải hai CSV → `Tiếp: Kiểm tra ánh xạ →`; màn 2 kiểm tra ánh xạ tự động rồi tích xác nhận | 100 hàng A, 55 hàng B, SHA rút gọn, quét riêng tư ĐẠT, ánh xạ tự điền sẵn, callout đơn vị A/B |
+| "phát hiện lỗi khi ghép" | F4–F8 | Màn 2 bấm "Chạy kiểm tra chất lượng" rồi `Xem kết quả →` | 66 cảnh báo: 1 BLOCK, 65 REVIEW; 43 khóa ghép được; 69 dòng mất nếu inner join; tiến trình 5 lô/155 dòng |
+| "hiện hàng gốc" | F9 | Màn 3 chọn một cảnh báo | Thẻ hàng gốc hai nguồn A/B, kèm `source_file` + `source_row` |
+| "loại lỗi" | F9 (nhãn từ F12) | Bảng cảnh báo và tiêu đề chi tiết | Cột "Loại lỗi" = tên tiếng Việt của quy tắc; caption ghi mã quy tắc; lọc theo nhóm lỗi |
+| "danh sách cần duyệt" | F10 | Màn 3 bấm `Duyệt cảnh báo này →` (hoặc mở màn 4), nhập người duyệt, chọn quyết định, ghi | Tiến độ, bảng đã duyệt + 2 nút xuất CSV |
+| "hai bảng dùng đơn vị khác nhau" | F6 + F8 + F9 | `pair2`: A = `PER_100_POP`, B = `COUNT` | Callout ở màn 2; màn 3 banner "Chưa thể so sánh giá trị 17.6.1 vì hai nguồn dùng đơn vị khác nhau", `UNIT_DECLARED_MISMATCH` (BLOCK) mở sẵn, không có `VALUE_DIFF` cho chỉ tiêu này |
 
 ## 4. Kịch bản demo 3 phút (pair2)
 
 ```text
-Màn 1: chọn pair2 → Nạp cặp mẫu
+Màn 1: bấm "Nạp demo khác đơn vị" (thẻ Demo chính · Hai nguồn khác đơn vị)
   → A: un_it_net_bbnd.csv 100 hàng; B: wb_it_net_bbnd.csv 55 hàng
   → SHA A b02f7556583f…, SHA B a6fd56a4d62c…; quét riêng tư ĐẠT
+  → bấm "Tiếp: Kiểm tra ánh xạ →"
 
 Màn 2: đơn vị A = PER_100_POP, B = COUNT
+  → callout: "Đơn vị hai nguồn khác nhau: A = PER_100_POP, B = COUNT"
   → tích "Tôi đã kiểm tra và xác nhận…" → Chạy kiểm tra chất lượng
   → thanh tiến trình: Đã xử lý 5/5 lô · 155/155 dòng (4/5 lô nếu AI lỗi giữa chừng)
-  → 66 cảnh báo (1 BLOCK, 65 REVIEW)
+  → 66 cảnh báo (1 BLOCK, 65 REVIEW) → bấm "Xem kết quả →"
 
-Màn 3: lọc "Đơn vị khai báo khác nhau"
+Màn 3: banner chặn so sánh, cảnh báo "Đơn vị khai báo khác nhau" mở sẵn
   → lý do: "Chỉ tiêu '17.6.1' được khai báo đơn vị A = PER_100_POP, B = COUNT."
-  → hướng xử lý: chọn đúng đơn vị / quy đổi trước khi so sánh
-  → chọn một cảnh báo "Thiếu năm ở một nguồn" để xem hai hàng gốc
+  → nên làm gì: chọn đúng đơn vị / quy đổi trước khi so sánh
+  → bấm nhóm "Thiếu kỳ", chọn một cảnh báo "Thiếu năm ở một nguồn" để xem hai hàng gốc
+  → bấm "Duyệt cảnh báo này →"
 
 Màn 4: nhập "Nguyen Van A" → chọn "Xác nhận lỗi" → Ghi quyết định
   → tải review_queue.csv và merged_quality.csv
 
-Màn 5: xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
+Màn 5 (Nâng cao): xem metrics.json đã sinh, hoặc bấm chạy lại bộ tiêm lỗi
 ```
 
 Phân bố cảnh báo thật của pair2 trên snapshot hiện tại:
@@ -272,7 +294,7 @@ python -m pytest -q
 python scripts/run_eval.py
 ```
 
-Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 64 passed; báo cáo ghi 6 nhóm lỗi,
+Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 65 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
 Lưu ý: `reports/` đang commit là kết quả lịch sử (27/28 lô/lần chạy, `rule_fallback`); chunking
 ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1, tức khoảng 2.097 lời gọi AI cho một

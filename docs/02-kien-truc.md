@@ -255,9 +255,12 @@ Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu ngư�
     key ở phát hiện không dùng lại cache phát hiện cũ; quyết định đã lưu của đánh giá vẫn tái lập
     offline.
   - Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; ghi atomic qua file tạm +
-    `os.replace`, có khóa luồng; chỉ lưu phản hồi AI đã kiểm tra hợp lệ, phản hồi lỗi/không hợp lệ
-    không được cache và bản cache lỗi cũ bị xóa khi gặp. `src/ai.py._call` không retry mặc định
-    (`max_retries=0`) để lỗi/timeout không kéo dài.
+    `os.replace`, có khóa luồng; chỉ lưu phản hồi AI thành công/đã kiểm tra hợp lệ, fallback do lỗi
+    API không được cache và bản cache lỗi/fallback cũ bị xóa khi gặp (áp dụng cho cả ánh xạ, giải
+    thích, phát hiện). `src/ai.py._call` gọi dạng stream SSE để nginx không trả 504 khi model free
+    suy luận lâu; SDK không tự retry (`max_retries=0`) mà `_call` tự thử lại tối đa 3 lần với backoff
+    chỉ cho lỗi nhất thời (429, 5xx, rớt kết nối, `RemoteProtocolError` khi đứt dòng SSE); lỗi khác
+    (400, sai schema) báo ngay.
 
 ## 9. Cây thư mục
 

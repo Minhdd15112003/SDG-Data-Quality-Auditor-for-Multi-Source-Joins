@@ -254,12 +254,12 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 
 ```powershell
 python scripts/fetch_data.py --check   # 4 snapshot khớp manifest
-python -m pytest -q                    # 59 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
+python -m pytest -q                    # 62 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
 python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI (xem lưu ý số lời gọi AI)
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 ```
 
-Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 59 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
+Kỳ vọng hiện tại: `--check` 4/4 OK, `pytest` 62 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
 223/223, giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (kết quả lịch sử 27/28 lô/lần
 chạy, `rule_fallback` vì dịch vụ AI trả lỗi máy chủ `Lỗi AI (InternalServerError)` ở baseline).
 Với chunking ~20 dòng hiện tại, pair1 trên `data/raw/` có 233 lô/lần chạy; chạy lạnh lại đủ baseline

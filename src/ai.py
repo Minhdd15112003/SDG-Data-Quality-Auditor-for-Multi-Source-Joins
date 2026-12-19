@@ -9,9 +9,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+import httpx
 
 from src.load import (
     ROLES, _norm_header, suggest_code_scheme,
@@ -134,25 +138,53 @@ def _write_cache(key: str, entry: dict) -> None:
     _update_cache({key: entry})
 
 
+def _is_transient(exc: BaseException) -> bool:
+    from openai import APIConnectionError, APIStatusError
+
+    if isinstance(exc, APIConnectionError) or isinstance(exc, httpx.TransportError):
+        return True  # RemoteProtocolError (đứt dòng SSE) được bắn thẳng khi stream đang chạy
+    if isinstance(exc, APIStatusError):
+        return exc.status_code == 429 or exc.status_code >= 500
+    return False
+
+
 def _call(payload_text: str, system: str, schema_name: str, schema: dict,
-          *, timeout: float = 30.0) -> dict:
+          *, timeout: float = 30.0, retries: int = 3) -> dict:
     from openai import OpenAI
 
     cfg = api_config()
     client = OpenAI(api_key=cfg["key"], base_url=cfg["base_url"], timeout=timeout, max_retries=0)
-    response = client.chat.completions.create(
-        model=cfg["model"],
-        reasoning_effort="low",
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": payload_text},
-        ],
-        response_format={"type": "json_schema", "json_schema": {
-            "name": schema_name, "strict": True, "schema": schema,
-        }},
-    )
-    content = response.choices[0].message.content
-    return json.loads(content)
+    last_error: Exception | None = None
+    for attempt in range(retries):
+        try:
+            # Stream để gateway không cắt 504 khi model free suy luận lâu.
+            response = client.chat.completions.create(
+                model=cfg["model"],
+                reasoning_effort="low",
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": payload_text},
+                ],
+                response_format={"type": "json_schema", "json_schema": {
+                    "name": schema_name, "strict": True, "schema": schema,
+                }},
+                stream=True,
+            )
+            parts: list[str] = []
+            for chunk in response:
+                if not chunk.choices:
+                    continue
+                content = chunk.choices[0].delta.content
+                if content:
+                    parts.append(content)
+            return json.loads("".join(parts))
+        except Exception as exc:  # noqa: BLE001 - chỉ thử lại lỗi nhất thời
+            last_error = exc
+            if attempt + 1 >= retries or not _is_transient(exc):
+                raise
+            delay = min(16.0, 2.0 * (2 ** attempt)) + random.uniform(0, 1)
+            time.sleep(delay)
+    raise last_error  # không tới đây, giữ cho type checker
 
 
 def _meta(extra: dict | None = None) -> dict:
@@ -183,10 +215,13 @@ def suggest_mapping(headers: list[str], sample_rows: list[dict] | None = None) -
     }
     key = _cache_key("mapping", payload)
     cache = _read_cache()
-    if key in cache:
-        entry = dict(cache[key])
-        entry["source"] = "cache"
-        return entry
+    cached = cache.get(key)
+    if isinstance(cached, dict):
+        if cached.get("source") == "ai":
+            entry = dict(cached)
+            entry["source"] = "cache"
+            return entry
+        _delete_cache_keys([key])
 
     try:
         result = _call(
@@ -208,6 +243,8 @@ def suggest_mapping(headers: list[str], sample_rows: list[dict] | None = None) -
             "notes": str(result.get("notes") or ""),
             "meta": _meta({"dropped": len(raw_mapping) - len(mapping)}),
         }
+        if mapping:
+            _write_cache(key, entry)
     except Exception as exc:  # timeout, 429, JSON hỏng đều dùng dự phòng
         entry = {
             "mapping": fallback,
@@ -216,7 +253,6 @@ def suggest_mapping(headers: list[str], sample_rows: list[dict] | None = None) -
             "notes": f"Lỗi AI ({type(exc).__name__}); dùng từ đồng nghĩa.",
             "meta": _meta({"error": type(exc).__name__}),
         }
-    _write_cache(key, entry)
     return entry
 
 
@@ -255,10 +291,13 @@ def explain_alert(alert: dict, rule_meta: dict | None = None) -> dict:
     }
     key = _cache_key("explain", payload)
     cache = _read_cache()
-    if key in cache:
-        entry = dict(cache[key])
-        entry["source"] = "cache"
-        return entry
+    cached = cache.get(key)
+    if isinstance(cached, dict):
+        if cached.get("source") == "ai":
+            entry = dict(cached)
+            entry["source"] = "cache"
+            return entry
+        _delete_cache_keys([key])
     try:
         result = _call(
             json.dumps(payload, ensure_ascii=False, default=str),
@@ -274,6 +313,7 @@ def explain_alert(alert: dict, rule_meta: dict | None = None) -> dict:
             "source": "ai",
             "meta": _meta(),
         }
+        _write_cache(key, entry)
     except Exception as exc:  # timeout, 429, JSON bị cắt
         entry = {
             "explanation": template,
@@ -281,7 +321,6 @@ def explain_alert(alert: dict, rule_meta: dict | None = None) -> dict:
             "source": "fallback",
             "meta": _meta({"error": type(exc).__name__}),
         }
-    _write_cache(key, entry)
     return entry
 
 

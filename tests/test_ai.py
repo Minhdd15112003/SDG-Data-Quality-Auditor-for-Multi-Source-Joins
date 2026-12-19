@@ -91,6 +91,131 @@ def test_api_error_falls_back(monkeypatch, tmp_path) -> None:
     assert "VALUE_DIFF" in explanation["explanation"]
 
 
+def test_call_streams_and_parses_json(monkeypatch) -> None:
+    from types import SimpleNamespace
+    import openai
+
+    seen: dict = {}
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            seen.update(kwargs)
+
+            def chunks():
+                for part in ('{"ok": ', "true}"):
+                    yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=part))])
+                yield SimpleNamespace(choices=[])
+
+            return chunks()
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setenv("AI_KEY", "k")
+    monkeypatch.setenv("AI_API", "http://127.0.0.1:9")
+    monkeypatch.setenv("MODEL_ID", "m")
+    monkeypatch.setattr(openai, "OpenAI", FakeClient)
+    assert ai._call("payload", "system", "name", {"type": "object"}, timeout=5) == {"ok": True}
+    assert seen["stream"] is True
+    assert seen["model"] == "m"
+
+
+def test_call_retries_transient_and_fails_fast_otherwise(monkeypatch) -> None:
+    import openai
+    import httpx
+    from openai import APIStatusError
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("AI_KEY", "k")
+    monkeypatch.setenv("AI_API", "http://127.0.0.1:9")
+    monkeypatch.setenv("MODEL_ID", "m")
+    monkeypatch.setattr(ai.time, "sleep", lambda *_: None)
+
+    def status_error(code: int):
+        request = httpx.Request("POST", "http://127.0.0.1:9/v1")
+        response = httpx.Response(code, request=request)
+        return APIStatusError("err", response=response, body=None)
+
+    class FlakyCompletions:
+        def __init__(self, failures):
+            self.failures = list(failures)
+            self.calls = 0
+
+        def create(self, **kwargs):
+            self.calls += 1
+            if self.failures:
+                raise self.failures.pop(0)
+
+            def chunks():
+                yield SimpleNamespace(
+                    choices=[SimpleNamespace(delta=SimpleNamespace(content='{"ok": true}'))])
+
+            return chunks()
+
+    def install(failures):
+        completions = FlakyCompletions(failures)
+        client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+        monkeypatch.setattr(openai, "OpenAI", lambda **kwargs: client)
+        return completions
+
+    remote = install([httpx.RemoteProtocolError("peer closed connection")])
+    assert ai._call("p", "s", "n", {}, timeout=5) == {"ok": True}
+    assert remote.calls == 2
+
+    rate = install([status_error(429), status_error(503)])
+    assert ai._call("p", "s", "n", {}, timeout=5) == {"ok": True}
+    assert rate.calls == 3
+
+    bad_request = install([status_error(400), status_error(400)])
+    with pytest.raises(APIStatusError):
+        ai._call("p", "s", "n", {}, timeout=5)
+    assert bad_request.calls == 1
+
+    always = install([httpx.RemoteProtocolError("peer closed") for _ in range(3)])
+    with pytest.raises(httpx.RemoteProtocolError):
+        ai._call("p", "s", "n", {}, timeout=5)
+    assert always.calls == 3
+
+
+def test_ai_fallback_not_cached_and_stale_fallback_dropped(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "cache.json")
+    monkeypatch.setenv("AI_KEY", "k")
+    monkeypatch.setenv("AI_API", "http://127.0.0.1:9")
+    monkeypatch.setenv("MODEL_ID", "m")
+    headers = ["entity_code", "year", "value"]
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("InternalServerError")
+
+    monkeypatch.setattr(ai, "_call", boom)
+    assert ai.suggest_mapping(headers)["source"] == "fallback"
+    assert ai.explain_alert({"rule_id": "VALUE_DIFF", "evidence": {}})["source"] == "fallback"
+    assert ai._read_cache() == {}
+
+    def good_mapping(*args, **kwargs):
+        return {
+            "mapping": {"entity_code": "entity_code", "year": "year", "value": "value"},
+            "code_scheme": "iso3", "notes": "",
+        }
+
+    monkeypatch.setattr(ai, "_call", good_mapping)
+    assert ai.suggest_mapping(headers)["source"] == "ai"
+    key = next(iter(ai._read_cache()))
+    ai._write_cache(key, {"mapping": {}, "code_scheme": "auto", "source": "fallback", "notes": "", "meta": {}})
+    assert ai.suggest_mapping(headers)["source"] == "ai"
+
+    def good_explain(*args, **kwargs):
+        return {"explanation": "Giải thích", "next_step": "Kiểm tra"}
+
+    monkeypatch.setattr(ai, "_call", good_explain)
+    alert = {"rule_id": "VALUE_DIFF", "evidence": {}}
+    assert ai.explain_alert(alert)["source"] == "ai"
+    explain_key = next(k for k in ai._read_cache() if k != key)
+    ai._write_cache(explain_key, {"explanation": "x", "next_step": "y", "source": "fallback", "meta": {}})
+    assert ai.explain_alert(alert)["source"] == "ai"
+
+
 def test_ai_does_not_change_detection(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "cache.json")
     raw_a, a = _frames([{"value_raw": "10"}], "A")

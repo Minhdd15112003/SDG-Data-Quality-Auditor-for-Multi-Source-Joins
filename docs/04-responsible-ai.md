@@ -170,7 +170,8 @@ Thêm ở tầng thiết kế:
   mức độ và hàng gốc; `iso3`/`year`/`source_file` do hệ thống tự dựng từ hàng tham chiếu nên AI
   không thể bịa; sai một cảnh báo là cả lần chạy fallback.
 - Cache/quyết định AI lưu theo hash đầu vào/payload kèm model, prompt version; không lưu thêm dữ
-  liệu thô ngoài payload đã gửi.
+  liệu thô ngoài payload đã gửi; fallback do lỗi API không bị cache và bản cache fallback cũ bị xóa
+  khi gặp.
 
 ## 7. Trách nhiệm, minh bạch
 
@@ -226,8 +227,12 @@ có sẵn), gắn nhãn để xác nhận chúng là lỗi thật của nguồn,
 - Chưa đánh giá tính đúng của số liệu gốc, chỉ đánh giá lỗi khi ghép.
 - Báo cáo đánh giá thật đang commit là kết quả lịch sử: `rule_fallback` vì dịch vụ AI trả lỗi máy
   chủ (`Lỗi AI (InternalServerError)`) khi xử lý lô baseline, với 27/28 lô/lần chạy (trước khi đổi
-  sang lô ~20 dòng). Nhánh AI được kiểm chứng bằng test mock (điều khiển
-  `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái lập từ quyết định đã lưu).
+  sang lô ~20 dòng). Nguyên nhân là gateway cắt 504 khi model free suy luận lâu và gọi song song;
+  `_call` hiện gọi dạng stream SSE để giữ kết nối và tự thử lại tối đa 3 lần với backoff khi gặp lỗi
+  nhất thời (429 nghẽn cổ chai, 5xx, rớt kết nối giữa dòng SSE — `RemoteProtocolError`), chỉ khi lỗi
+  lặp lại mới fallback; đã chạy thử thành công toàn bộ lô mẫu pair1 với nguồn `ai`. Nhánh AI còn
+  được kiểm chứng bằng test mock (điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái
+  lập từ quyết định đã lưu).
 - Chunking ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1; chạy lạnh lại toàn bộ
   baseline + 8 seed cần khoảng 2.097 lời gọi AI (tối đa 4 lô song song), nên cần cân nhắc rate
   limit/thời gian trước khi chạy. Khi API xử lý được các lô, lần chạy sẽ ghi quyết định hợp lệ vào

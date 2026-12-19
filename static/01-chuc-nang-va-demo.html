@@ -386,7 +386,8 @@ còn mã quy tắc vẫn giữ trong dữ liệu để truy vết.</p>
   <code>python scripts/build_samples.py</code>.</li>
 <li><code>data/audit.sqlite3</code>: bảng chỉ ghi thêm; trigger chặn <code>UPDATE</code>/<code>DELETE</code>.</li>
 <li>Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt; ghi atomic có khóa, chỉ
-  lưu phản hồi đã kiểm tra hợp lệ.</li>
+  lưu phản hồi AI thành công; fallback do lỗi API không bị cache và bản cache fallback cũ bị xóa
+  khi gặp. Gọi AI dạng stream để tránh 504 khi model suy luận lâu.</li>
 <li><code>data/ai_decisions/</code> khi chạy UI; <code>reports/ai_decisions/</code> lưu quyết định AI theo seed/chunk cho
   đánh giá tái lập được (chỉ lưu lô hợp lệ, <code>complete</code> khi cả lần chạy thành công). <code>rules.yaml</code> có
   <code>version</code>; đổi ngưỡng/mức/nhóm phải tăng version.</li>
@@ -544,7 +545,7 @@ python -m pytest -q
 # Sinh lại metrics + báo cáo Responsible AI
 python scripts/run_eval.py
 </code></pre>
-<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 59 passed; báo cáo ghi 6 nhóm lỗi,
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 62 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
 Lưu ý: <code>reports/</code> đang commit là kết quả lịch sử (27/28 lô/lần chạy, <code>rule_fallback</code>); chunking
 ~20 dòng hiện tại tạo 233 lô/lần chạy trên <code>data/raw/</code> pair1, tức khoảng 2.097 lời gọi AI cho một

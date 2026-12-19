@@ -454,9 +454,12 @@ và <code>additionalProperties: false</code>. Không có checkbox đồng ý g�
     key ở phát hiện không dùng lại cache phát hiện cũ; quyết định đã lưu của đánh giá vẫn tái lập
     offline.</li>
 <li>Cache theo hash đầu vào kèm model, thời điểm, phiên bản prompt; ghi atomic qua file tạm +
-    <code>os.replace</code>, có khóa luồng; chỉ lưu phản hồi AI đã kiểm tra hợp lệ, phản hồi lỗi/không hợp lệ
-    không được cache và bản cache lỗi cũ bị xóa khi gặp. <code>src/ai.py._call</code> không retry mặc định
-    (<code>max_retries=0</code>) để lỗi/timeout không kéo dài.</li>
+    <code>os.replace</code>, có khóa luồng; chỉ lưu phản hồi AI thành công/đã kiểm tra hợp lệ, fallback do lỗi
+    API không được cache và bản cache lỗi/fallback cũ bị xóa khi gặp (áp dụng cho cả ánh xạ, giải
+    thích, phát hiện). <code>src/ai.py._call</code> gọi dạng stream SSE để nginx không trả 504 khi model free
+    suy luận lâu; SDK không tự retry (<code>max_retries=0</code>) mà <code>_call</code> tự thử lại tối đa 3 lần với backoff
+    chỉ cho lỗi nhất thời (429, 5xx, rớt kết nối, <code>RemoteProtocolError</code> khi đứt dòng SSE); lỗi khác
+    (400, sai schema) báo ngay.</li>
 </ul>
 <h2 id="9-cay-thu-muc">9. Cây thư mục</h2>
 <pre><code class="language-text">app.py                     # 5 màn hình nghiệp vụ + 1 màn tài liệu tĩnh

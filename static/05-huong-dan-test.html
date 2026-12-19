@@ -709,11 +709,11 @@ quy tắc dự phòng; nếu AI lỗi giữa chừng, thanh tiến trình giữ 
 </ul>
 <h2 id="8-khi-can-kiem-chung-bang-dong-lenh">8. Khi cần kiểm chứng bằng dòng lệnh</h2>
 <pre><code class="language-powershell">python scripts/fetch_data.py --check   # 4 snapshot khớp manifest
-python -m pytest -q                    # 59 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
+python -m pytest -q                    # 62 test quy tắc, tiêm lỗi, AI/fallback, app, fetch
 python scripts/run_eval.py             # sinh lại metrics + báo cáo Responsible AI (xem lưu ý số lời gọi AI)
 python scripts/build_docs.py           # sinh lại web tĩnh trong static/
 </code></pre>
-<p>Kỳ vọng hiện tại: <code>--check</code> 4/4 OK, <code>pytest</code> 59 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
+<p>Kỳ vọng hiện tại: <code>--check</code> 4/4 OK, <code>pytest</code> 62 passed, báo cáo đang commit có 6 nhóm lỗi, an toàn
 223/223, giải thích 6304/6304, bảng nguồn phát hiện từng lần chạy (kết quả lịch sử 27/28 lô/lần
 chạy, <code>rule_fallback</code> vì dịch vụ AI trả lỗi máy chủ <code>Lỗi AI (InternalServerError)</code> ở baseline).
 Với chunking ~20 dòng hiện tại, pair1 trên <code>data/raw/</code> có 233 lô/lần chạy; chạy lạnh lại đủ baseline

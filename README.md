@@ -214,8 +214,10 @@ mock kiểm chứng nhánh AI (`rule_id`/mức độ/`quality_flag`, fallback, t
 - CSV xuất chỉ chứa cột cho phép và vô hiệu hóa công thức độc hại (`=`, `+`, `-`, `@`).
 - Nhật ký SQLite `data/audit.sqlite3` chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
 - Cache AI lưu atomic, có khóa, theo hash đầu vào kèm model, thời điểm và phiên bản prompt
-  (`src/ai.py`); chỉ lưu phản hồi AI đã kiểm tra hợp lệ (phản hồi lỗi/không hợp lệ không bị cache,
-  bản cache lỗi cũ bị xóa khi gặp).
+  (`src/ai.py`); chỉ lưu phản hồi thành công đã kiểm tra hợp lệ, fallback do lỗi API không bị cache
+  và bản cache lỗi/fallback cũ bị xóa khi gặp. `_call` dùng stream SSE để gateway không cắt 504 khi
+  model free suy luận lâu, tự thử lại tối đa 3 lần với backoff cho lỗi nhất thời (429/5xx/rớt kết nối
+  giữa dòng SSE — `RemoteProtocolError`).
 - Quyết định AI khi đánh giá được lưu atomic theo hash lô tại `reports/ai_decisions/` (chỉ lưu lô đã
   kiểm tra hợp lệ; `complete: true` khi cả lần chạy thành công) để chạy lại cho cùng cảnh báo và
   chỉ số; báo cáo ghi rõ nguồn phát hiện của từng lần chạy, không bịa chỉ số.

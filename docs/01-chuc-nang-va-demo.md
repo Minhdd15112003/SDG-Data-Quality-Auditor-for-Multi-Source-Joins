@@ -157,7 +157,8 @@ Ngưỡng thật: lệch % quá **1 điểm %**; lệch tương đối quá **5%
   `python scripts/build_samples.py`.
 - `data/audit.sqlite3`: bảng chỉ ghi thêm; trigger chặn `UPDATE`/`DELETE`.
 - Cache AI: khóa theo hash đầu vào, lưu model, thời điểm, phiên bản prompt; ghi atomic có khóa, chỉ
-  lưu phản hồi đã kiểm tra hợp lệ.
+  lưu phản hồi AI thành công; fallback do lỗi API không bị cache và bản cache fallback cũ bị xóa
+  khi gặp. Gọi AI dạng stream để tránh 504 khi model suy luận lâu.
 - `data/ai_decisions/` khi chạy UI; `reports/ai_decisions/` lưu quyết định AI theo seed/chunk cho
   đánh giá tái lập được (chỉ lưu lô hợp lệ, `complete` khi cả lần chạy thành công). `rules.yaml` có
   `version`; đổi ngưỡng/mức/nhóm phải tăng version.
@@ -271,7 +272,7 @@ python -m pytest -q
 python scripts/run_eval.py
 ```
 
-Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 59 passed; báo cáo ghi 6 nhóm lỗi,
+Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 62 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
 Lưu ý: `reports/` đang commit là kết quả lịch sử (27/28 lô/lần chạy, `rule_fallback`); chunking
 ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1, tức khoảng 2.097 lời gọi AI cho một

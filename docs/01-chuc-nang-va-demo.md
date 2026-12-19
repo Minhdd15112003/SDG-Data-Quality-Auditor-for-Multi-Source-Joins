@@ -272,7 +272,7 @@ python -m pytest -q
 python scripts/run_eval.py
 ```
 
-Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 62 passed; báo cáo ghi 6 nhóm lỗi,
+Kết quả mong đợi hiện tại: `--check` 4/4 OK; `pytest` 64 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
 Lưu ý: `reports/` đang commit là kết quả lịch sử (27/28 lô/lần chạy, `rule_fallback`); chunking
 ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1, tức khoảng 2.097 lời gọi AI cho một

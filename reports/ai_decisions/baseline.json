@@ -1,0 +1,374 @@
+{
+ "version": 1,
+ "complete": false,
+ "chunks": {
+  "1e662371b19c3093ca86545dff55d3c846cc13622f0d0a6b48a66440d2a0cd9b": {
+   "alerts": [
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "REVIEW",
+     "side": "A",
+     "rows": [
+      {
+       "side": "A",
+       "source_row": 2981
+      },
+      {
+       "side": "A",
+       "source_row": 2982
+      },
+      {
+       "side": "A",
+       "source_row": 2983
+      },
+      {
+       "side": "A",
+       "source_row": 2984
+      },
+      {
+       "side": "A",
+       "source_row": 2985
+      },
+      {
+       "side": "A",
+       "source_row": 2986
+      },
+      {
+       "side": "A",
+       "source_row": 2987
+      },
+      {
+       "side": "A",
+       "source_row": 2988
+      },
+      {
+       "side": "A",
+       "source_row": 2989
+      },
+      {
+       "side": "A",
+       "source_row": 2990
+      },
+      {
+       "side": "A",
+       "source_row": 2991
+      },
+      {
+       "side": "A",
+       "source_row": 2992
+      },
+      {
+       "side": "A",
+       "source_row": 2993
+      },
+      {
+       "side": "A",
+       "source_row": 2994
+      },
+      {
+       "side": "A",
+       "source_row": 2995
+      }
+     ],
+     "reason": "Bảng A có 15 dòng chỉ số 17.8.1 của Aruba cho các năm 2000-2014 (source_row 2981-2995) nhưng bảng B chỉ bắt đầu từ năm 2015, nên không có năm tương ứng bên B để so sánh; các năm này cũng nằm ngoài cửa sổ năm cho phép 2015-2025. Only 2015-2017 là ghép được, phần chồng khóa vẫn dùng được nên để REVIEW chứ không chặn."
+    },
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "REVIEW",
+     "side": "B",
+     "rows": [
+      {
+       "side": "B",
+       "source_row": 5
+      },
+      {
+       "side": "B",
+       "source_row": 6
+      },
+      {
+       "side": "B",
+       "source_row": 7
+      },
+      {
+       "side": "B",
+       "source_row": 8
+      },
+      {
+       "side": "B",
+       "source_row": 9
+      },
+      {
+       "side": "B",
+       "source_row": 10
+      },
+      {
+       "side": "B",
+       "source_row": 11
+      },
+      {
+       "side": "B",
+       "source_row": 12
+      }
+     ],
+     "reason": "Bảng B có 8 dòng cho Aruba ở các năm 2018-2025 (source_row 5-12) nhưng bảng A kết thúc ở năm 2017 nên không có cặp đối chiếu; hơn nữa cột value của 8 dòng này đều để trống nên dù có năm trong A cũng không so sánh được. Mốc giao nhau 2015-2017 vẫn bình thường nên để REVIEW, không chặn toàn bộ lô."
+    },
+    {
+     "rule_id": "KEY_FORMAT",
+     "severity": "INFO",
+     "side": "A",
+     "rows": [
+      {
+       "side": "A",
+       "source_row": 2996
+      },
+      {
+       "side": "A",
+       "source_row": 2997
+      },
+      {
+       "side": "A",
+       "source_row": 2998
+      }
+     ],
+     "reason": "Cùng một địa phương Aruba nhưng bảng A đặt mã ở dạng số '533' còn bảng B dùng dạng chữ 'ABW' (ví dụ các dòng giao nhau 2015-2017, source_row A 2996-2998 với B 2-4). Cả hai đều ánh xạ được qua country_reference ABW|533|AW|Aruba, chỉ khác cách trình bày mã nên ở mức INFO, không ảnh hưởng việc ghép."
+    }
+   ],
+   "meta": {
+    "model": "qwen4-35b-a3b-free",
+    "prompt_version": "2.0",
+    "at": "2026-12-19T05:46:44+00:00"
+   }
+  },
+  "f9420c8d3e33c9c18cc1eee42e79c98ad93248f8f802d030e001be62b3668e57": {
+   "alerts": [
+    {
+     "rule_id": "KEY_FORMAT",
+     "severity": "INFO",
+     "side": "A",
+     "rows": [
+      {
+       "side": "A",
+       "source_row": 1935
+      },
+      {
+       "side": "A",
+       "source_row": 1958
+      },
+      {
+       "side": "B",
+       "source_row": 13
+      },
+      {
+       "side": "B",
+       "source_row": 22
+      }
+     ],
+     "reason": "Afghanistan (17.8.1, PERCENT) được định danh khác nhau: bảng A dùng mã số '004' trên toàn bộ 24 dòng 2001–2024 (dòng 1935–1958), bảng B dùng mã chữ 'AFG' trên 11 dòng 2015–2025 (dòng 13–23). Cả hai đều ánh xạ được về AFG theo tham chiếu AFG|004|AF|Afghanistan và tên địa phương giống nhau ('Afghanistan'), nên đây chỉ là khác biệt định dạng mã, chuẩn hóa được và không chặn ghép; mức INFO."
+    },
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "REVIEW",
+     "side": "B",
+     "rows": [
+      {
+       "side": "B",
+       "source_row": 23
+      },
+      {
+       "side": "A",
+       "source_row": 1958
+      }
+     ],
+     "reason": "Năm 2025 chỉ có ở bảng B (dòng 23, giá trị còn để trống) và không có trong bảng A, vì A kết thúc ở 2024 (dòng 1958). Khoảng overlapping 2015–2024 đủ để so sánh, nhưng cần người kiểm tra quyết định có giữ dòng 2025 rỗng của B hay không; riêng các năm 2001–2014 chỉ có ở A nằm ngoài cửa sổ 2015–2025 nên không đối chiếu. Mức REVIEW."
+    }
+   ],
+   "meta": {
+    "model": "qwen4-35b-a3b-free",
+    "prompt_version": "2.0",
+    "at": "2026-12-19T05:46:52+00:00"
+   }
+  },
+  "8dc4a2fba5dc20f95aaf04ebbea0121c021d994632ac9e23f577d7b8dfcd343d": {
+   "alerts": [
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "BLOCK",
+     "side": "A",
+     "rows": [
+      {
+       "side": "A",
+       "source_row": 3714
+      },
+      {
+       "side": "A",
+       "source_row": 3715
+      }
+     ],
+     "reason": "Bảng B không có dòng nào cho Anguilla (AIA), trong khi bảng A có chuỗi chỉ số 17.8.1 đơn vị PERCENT liên tục 2000–2016 (dòng 3699–3715). Hai năm thuộc cửa sổ năm cho phép 2015–2025 là 2015 = 76 (dòng 3714) và 2016 = 81.6 (dòng 3715) hoàn toàn không có cặp đối chiếu bên B, nên không thể ghép hay so sánh giá trị cho địa phương này. Chọn mức BLOCK vì toàn bộ phép so sánh của lô bị chặn, không chỉ lệch giá trị một điểm."
+    },
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "INFO",
+     "side": "A",
+     "rows": [
+      {
+       "side": "A",
+       "source_row": 3699
+      },
+      {
+       "side": "A",
+       "source_row": 3700
+      },
+      {
+       "side": "A",
+       "source_row": 3701
+      },
+      {
+       "side": "A",
+       "source_row": 3702
+      },
+      {
+       "side": "A",
+       "source_row": 3703
+      },
+      {
+       "side": "A",
+       "source_row": 3704
+      },
+      {
+       "side": "A",
+       "source_row": 3705
+      },
+      {
+       "side": "A",
+       "source_row": 3706
+      },
+      {
+       "side": "A",
+       "source_row": 3707
+      },
+      {
+       "side": "A",
+       "source_row": 3708
+      },
+      {
+       "side": "A",
+       "source_row": 3709
+      },
+      {
+       "side": "A",
+       "source_row": 3710
+      },
+      {
+       "side": "A",
+       "source_row": 3711
+      },
+      {
+       "side": "A",
+       "source_row": 3712
+      },
+      {
+       "side": "A",
+       "source_row": 3713
+      }
+     ],
+     "reason": "15 năm 2000–2014 của Anguilla bên A (dòng 3699–3713, giá trị 22.4 tăng dần đến 70.4 PERCENT) cũng chỉ xuất hiện ở một nguồn vì bảng B rỗng, nhưng các năm này nằm ngoài cửa sổ năm cho phép 2015–2025 nên không làm ảnh hưởng phép so sánh trong lô; ghi nhận ở mức INFO để biết phạm vi dữ liệu A dài hơn cửa sổ yêu cầu."
+    }
+   ],
+   "meta": {
+    "model": "qwen4-35b-a3b-free",
+    "prompt_version": "2.0",
+    "at": "2026-12-19T05:46:59+00:00"
+   }
+  },
+  "79dcea622e838d5c9e5f6f38e2f9c460a026dffdcb4430bc70ff6bc816e67172": {
+   "alerts": [
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "REVIEW",
+     "side": "B",
+     "rows": [
+      {
+       "side": "B",
+       "source_row": 34
+      }
+     ],
+     "reason": "Năm 2025 chỉ có ở bảng B (dòng 34, Angola, chỉ số 17.8.1, unit PERCENT) nhưng cột value bị bỏ trống; bảng A không có dòng nào cho 2025 (A kết thúc ở 2024, dòng 946 = 40.7%). Khóa ghép cho 2025 chỉ tồn tại một phía và không có giá trị để đối chiếu, cần người kiểm tra xác nhận đây là năm chưa công bố hay dòng lỗi, nên chọn mức REVIEW."
+    },
+    {
+     "rule_id": "PERIOD_MISSING_ONE",
+     "severity": "REVIEW",
+     "side": "A",
+     "rows": [
+      {
+       "side": "A",
+       "source_row": 922
+      },
+      {
+       "side": "A",
+       "source_row": 923
+      },
+      {
+       "side": "A",
+       "source_row": 924
+      },
+      {
+       "side": "A",
+       "source_row": 925
+      },
+      {
+       "side": "A",
+       "source_row": 926
+      },
+      {
+       "side": "A",
+       "source_row": 927
+      },
+      {
+       "side": "A",
+       "source_row": 928
+      },
+      {
+       "side": "A",
+       "source_row": 929
+      },
+      {
+       "side": "A",
+       "source_row": 930
+      },
+      {
+       "side": "A",
+       "source_row": 931
+      },
+      {
+       "side": "A",
+       "source_row": 932
+      },
+      {
+       "side": "A",
+       "source_row": 933
+      },
+      {
+       "side": "A",
+       "source_row": 934
+      },
+      {
+       "side": "A",
+       "source_row": 935
+      },
+      {
+       "side": "A",
+       "source_row": 936
+      }
+     ],
+     "reason": "Bảng A có 15 dòng cho Angola, chỉ số 17.8.1, các năm 2000–2014 (dòng 922–936, từ 0.1% năm 2000 đến 21.4% năm 2014) nhưng bảng B không có dòng nào cho các năm này (B chỉ từ 2015 đến 2025). Các năm 2000–2014 nằm ngoài cửa sổ 2015–2025 nên không thể so sánh; khác biệt phạm vi phủ thời gian giữa hai nguồn cần được người kiểm tra xác nhận, chọn mức REVIEW (không chặn vì vùng chồng 2015–2024 vẫn đối chiếu được)."
+    }
+   ],
+   "meta": {
+    "model": "qwen4-35b-a3b-free",
+    "prompt_version": "2.0",
+    "at": "2026-12-19T05:47:04+00:00"
+   }
+  }
+ }
+}

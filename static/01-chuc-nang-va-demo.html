@@ -545,7 +545,7 @@ python -m pytest -q
 # Sinh lại metrics + báo cáo Responsible AI
 python scripts/run_eval.py
 </code></pre>
-<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 62 passed; báo cáo ghi 6 nhóm lỗi,
+<p>Kết quả mong đợi hiện tại: <code>--check</code> 4/4 OK; <code>pytest</code> 64 passed; báo cáo ghi 6 nhóm lỗi,
 công bằng top/bottom, an toàn 223/223, giải thích 6304/6304 và nguồn phát hiện theo từng seed.
 Lưu ý: <code>reports/</code> đang commit là kết quả lịch sử (27/28 lô/lần chạy, <code>rule_fallback</code>); chunking
 ~20 dòng hiện tại tạo 233 lô/lần chạy trên <code>data/raw/</code> pair1, tức khoảng 2.097 lời gọi AI cho một

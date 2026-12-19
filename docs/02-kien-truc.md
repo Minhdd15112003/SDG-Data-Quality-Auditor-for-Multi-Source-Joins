@@ -258,9 +258,10 @@ Nhờ vậy, cùng một bộ phát hiện vừa chạy trên dữ liệu ngư�
     `os.replace`, có khóa luồng; chỉ lưu phản hồi AI thành công/đã kiểm tra hợp lệ, fallback do lỗi
     API không được cache và bản cache lỗi/fallback cũ bị xóa khi gặp (áp dụng cho cả ánh xạ, giải
     thích, phát hiện). `src/ai.py._call` gọi dạng stream SSE để nginx không trả 504 khi model free
-    suy luận lâu; SDK không tự retry (`max_retries=0`) mà `_call` tự thử lại tối đa 3 lần với backoff
-    chỉ cho lỗi nhất thời (429, 5xx, rớt kết nối, `RemoteProtocolError` khi đứt dòng SSE); lỗi khác
-    (400, sai schema) báo ngay.
+    suy luận lâu; SDK không tự retry (`max_retries=0`) mà `_call` gọi tối đa 3 lần (1 lần đầu + 2 lần
+    thử lại) với backoff chỉ cho lỗi nhất thời (429, 5xx, rớt kết nối, `RemoteProtocolError` khi đứt
+    dòng SSE, hoặc JSON cụt khi stream kết thúc không có tín hiệu hoàn tất); lỗi khác (400, sai
+    schema) báo ngay.
 
 ## 9. Cây thư mục
 

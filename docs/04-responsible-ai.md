@@ -228,9 +228,10 @@ có sẵn), gắn nhãn để xác nhận chúng là lỗi thật của nguồn,
 - Báo cáo đánh giá thật đang commit là kết quả lịch sử: `rule_fallback` vì dịch vụ AI trả lỗi máy
   chủ (`Lỗi AI (InternalServerError)`) khi xử lý lô baseline, với 27/28 lô/lần chạy (trước khi đổi
   sang lô ~20 dòng). Nguyên nhân là gateway cắt 504 khi model free suy luận lâu và gọi song song;
-  `_call` hiện gọi dạng stream SSE để giữ kết nối và tự thử lại tối đa 3 lần với backoff khi gặp lỗi
-  nhất thời (429 nghẽn cổ chai, 5xx, rớt kết nối giữa dòng SSE — `RemoteProtocolError`), chỉ khi lỗi
-  lặp lại mới fallback; đã chạy thử thành công toàn bộ lô mẫu pair1 với nguồn `ai`. Nhánh AI còn
+  `_call` hiện gọi dạng stream SSE để giữ kết nối và gọi tối đa 3 lần (1 lần đầu + 2 lần thử lại)
+  với backoff khi gặp lỗi nhất thời (429 nghẽn cổ chai, 5xx, rớt kết nối giữa dòng SSE —
+  `RemoteProtocolError`, JSON cụt khi stream không có tín hiệu kết thúc), chỉ khi lỗi lặp lại mới
+  fallback; đã chạy thử thành công toàn bộ lô mẫu pair1 với nguồn `ai`. Nhánh AI còn
   được kiểm chứng bằng test mock (điều khiển `rule_id`/mức độ/`quality_flag`, fallback khi lỗi, tái
   lập từ quyết định đã lưu).
 - Chunking ~20 dòng hiện tại tạo 233 lô/lần chạy trên `data/raw/` pair1; chạy lạnh lại toàn bộ

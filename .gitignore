@@ -229,3 +229,4 @@ benchmark/human_cache/
 data/eval/
 data/audit.sqlite3
 data/ai_cache.json
+.opencode

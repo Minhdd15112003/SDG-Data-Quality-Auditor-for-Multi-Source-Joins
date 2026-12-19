@@ -16,15 +16,15 @@ Kết quả trên seed hiệu chỉnh 1–3: period P=0.493 R=0.972; unit P=0.96
 ### Nguồn quyết định phát hiện theo lần chạy
 | Lần chạy | Nguồn | Model | Prompt | Số lô | Live/cache/recorded | Lý do fallback |
 |---|---|---|---|---|---|---|
-| baseline | rule_fallback | qwen4-35b-a3b-free | 2.0 | 27 | 0/0/0 | Lỗi AI (InternalServerError) |
-| tuning 1 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| tuning 2 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| tuning 3 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| eval 101 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| eval 102 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| eval 103 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| eval 104 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
-| eval 105 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 28 | 0/0/0 | Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError) |
+| baseline | rule_fallback | qwen4-35b-a3b-free | 2.0 | 233 | 5/0/0 | AI trả về 3 cảnh báo không hợp lệ |
+| tuning 1 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| tuning 2 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| tuning 3 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| eval 101 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| eval 102 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| eval 103 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| eval 104 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
+| eval 105 | rule_fallback | qwen4-35b-a3b-free | 2.0 | 234 | 0/0/0 | Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ |
 
 > **Lưu ý:** toàn bộ lần đánh giá này dùng bộ quy tắc dự phòng; lý do cụ thể ở cột cuối bảng nguồn. Không có cảnh báo AI nào được trộn vào chỉ số.
 

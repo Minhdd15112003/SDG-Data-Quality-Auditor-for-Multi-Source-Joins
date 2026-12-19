@@ -178,6 +178,77 @@ def test_call_retries_transient_and_fails_fast_otherwise(monkeypatch) -> None:
     assert always.calls == 3
 
 
+def test_call_retries_truncated_stream_but_not_finished_bad_json(monkeypatch) -> None:
+    import openai
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("AI_KEY", "k")
+    monkeypatch.setenv("AI_API", "http://127.0.0.1:9")
+    monkeypatch.setenv("MODEL_ID", "m")
+    monkeypatch.setattr(ai.time, "sleep", lambda *_: None)
+
+    def chunk(content=None, finish=None):
+        return SimpleNamespace(choices=[SimpleNamespace(
+            delta=SimpleNamespace(content=content), finish_reason=finish)])
+
+    class Completions:
+        def __init__(self, streams):
+            self.streams = list(streams)
+            self.calls = 0
+
+        def create(self, **kwargs):
+            self.calls += 1
+            return iter(self.streams.pop(0))
+
+    def install(streams):
+        completions = Completions(streams)
+        client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+        monkeypatch.setattr(openai, "OpenAI", lambda **kwargs: client)
+        return completions
+
+    cut = install([[chunk('{"ok": ')], [chunk('{"ok": true}', "stop")]])
+    assert ai._call("p", "s", "n", {}, timeout=5) == {"ok": True}
+    assert cut.calls == 2
+
+    malformed = install([[chunk("not json", "stop")], [chunk('{"ok": true}', "stop")]])
+    with pytest.raises(json.JSONDecodeError):
+        ai._call("p", "s", "n", {}, timeout=5)
+    assert malformed.calls == 1
+
+
+def test_stale_cache_delete_under_lock_keeps_fresh_ai_entry(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "cache.json")
+    stale = {"mapping": {}, "code_scheme": "auto", "source": "fallback", "notes": "", "meta": {}}
+    fresh = {"mapping": {"value": "value"}, "code_scheme": "iso3", "source": "ai", "notes": "", "meta": {}}
+    ai._write_cache("k", stale)
+    entered, release = threading.Event(), threading.Event()
+    real_delete = ai._delete_cache_keys
+
+    def slow_delete(keys):
+        entered.set()
+        release.wait(timeout=5)
+        real_delete(keys)
+
+    monkeypatch.setattr(ai, "_delete_cache_keys", slow_delete)
+    found: list = []
+    reader = threading.Thread(target=lambda: found.append(ai._cached_ai("k")))
+    reader.start()
+    written = threading.Event()
+    writer: threading.Thread | None = None
+    try:
+        assert entered.wait(timeout=5)
+        writer = threading.Thread(target=lambda: (ai._write_cache("k", fresh), written.set()))
+        writer.start()
+        assert not written.wait(timeout=0.2)
+    finally:
+        release.set()
+    reader.join(timeout=5)
+    if writer is not None:
+        writer.join(timeout=5)
+    assert found == [None]
+    assert ai._read_cache()["k"] == fresh
+
+
 def test_ai_fallback_not_cached_and_stale_fallback_dropped(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(ai, "CACHE_PATH", tmp_path / "cache.json")
     monkeypatch.setenv("AI_KEY", "k")

@@ -138,6 +138,19 @@ def _write_cache(key: str, entry: dict) -> None:
     _update_cache({key: entry})
 
 
+def _cached_ai(key: str) -> dict | None:
+    with _CACHE_LOCK:
+        cached = _read_cache().get(key)
+        if not isinstance(cached, dict):
+            return None
+        if cached.get("source") == "ai":
+            entry = dict(cached)
+            entry["source"] = "cache"
+            return entry
+        _delete_cache_keys([key])
+        return None
+
+
 def _is_transient(exc: BaseException) -> bool:
     from openai import APIConnectionError, APIStatusError
 
@@ -156,6 +169,7 @@ def _call(payload_text: str, system: str, schema_name: str, schema: dict,
     client = OpenAI(api_key=cfg["key"], base_url=cfg["base_url"], timeout=timeout, max_retries=0)
     last_error: Exception | None = None
     for attempt in range(retries):
+        finished = False
         try:
             # Stream để gateway không cắt 504 khi model free suy luận lâu.
             response = client.chat.completions.create(
@@ -174,13 +188,17 @@ def _call(payload_text: str, system: str, schema_name: str, schema: dict,
             for chunk in response:
                 if not chunk.choices:
                     continue
-                content = chunk.choices[0].delta.content
+                choice = chunk.choices[0]
+                if getattr(choice, "finish_reason", None):
+                    finished = True
+                content = choice.delta.content
                 if content:
                     parts.append(content)
             return json.loads("".join(parts))
         except Exception as exc:  # noqa: BLE001 - chỉ thử lại lỗi nhất thời
             last_error = exc
-            if attempt + 1 >= retries or not _is_transient(exc):
+            truncated = isinstance(exc, json.JSONDecodeError) and not finished
+            if attempt + 1 >= retries or not (_is_transient(exc) or truncated):
                 raise
             delay = min(16.0, 2.0 * (2 ** attempt)) + random.uniform(0, 1)
             time.sleep(delay)
@@ -214,14 +232,9 @@ def suggest_mapping(headers: list[str], sample_rows: list[dict] | None = None) -
         "allowed_code_schemes": list(ALLOWED_CODE_SCHEMES),
     }
     key = _cache_key("mapping", payload)
-    cache = _read_cache()
-    cached = cache.get(key)
-    if isinstance(cached, dict):
-        if cached.get("source") == "ai":
-            entry = dict(cached)
-            entry["source"] = "cache"
-            return entry
-        _delete_cache_keys([key])
+    cached = _cached_ai(key)
+    if cached is not None:
+        return cached
 
     try:
         result = _call(
@@ -290,14 +303,9 @@ def explain_alert(alert: dict, rule_meta: dict | None = None) -> dict:
         "thresholds": (rule_meta or {}).get("thresholds") or {},
     }
     key = _cache_key("explain", payload)
-    cache = _read_cache()
-    cached = cache.get(key)
-    if isinstance(cached, dict):
-        if cached.get("source") == "ai":
-            entry = dict(cached)
-            entry["source"] = "cache"
-            return entry
-        _delete_cache_keys([key])
+    cached = _cached_ai(key)
+    if cached is not None:
+        return cached
     try:
         result = _call(
             json.dumps(payload, ensure_ascii=False, default=str),

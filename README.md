@@ -216,8 +216,9 @@ mock kiểm chứng nhánh AI (`rule_id`/mức độ/`quality_flag`, fallback, t
 - Cache AI lưu atomic, có khóa, theo hash đầu vào kèm model, thời điểm và phiên bản prompt
   (`src/ai.py`); chỉ lưu phản hồi thành công đã kiểm tra hợp lệ, fallback do lỗi API không bị cache
   và bản cache lỗi/fallback cũ bị xóa khi gặp. `_call` dùng stream SSE để gateway không cắt 504 khi
-  model free suy luận lâu, tự thử lại tối đa 3 lần với backoff cho lỗi nhất thời (429/5xx/rớt kết nối
-  giữa dòng SSE — `RemoteProtocolError`).
+  model free suy luận lâu, gọi tối đa 3 lần (1 lần đầu + 2 lần thử lại) với backoff cho lỗi nhất
+  thời (429/5xx/rớt kết nối giữa dòng SSE — `RemoteProtocolError` — hoặc JSON cụt khi stream không
+  có tín hiệu kết thúc).
 - Quyết định AI khi đánh giá được lưu atomic theo hash lô tại `reports/ai_decisions/` (chỉ lưu lô đã
   kiểm tra hợp lệ; `complete: true` khi cả lần chạy thành công) để chạy lại cho cùng cảnh báo và
   chỉ số; báo cáo ghi rõ nguồn phát hiện của từng lần chạy, không bịa chỉ số.

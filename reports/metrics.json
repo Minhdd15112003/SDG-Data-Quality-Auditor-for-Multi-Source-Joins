@@ -272,13 +272,13 @@
       "ai_meta": {
         "model": "qwen4-35b-a3b-free",
         "prompt_version": "2.0",
-        "chunks": 27,
-        "live": 0,
+        "chunks": 233,
+        "live": 5,
         "cache": 0,
         "recorded": 0,
-        "rejected": 0,
+        "rejected": 3,
         "deduped": 0,
-        "reason": "Lỗi AI (InternalServerError)"
+        "reason": "AI trả về 3 cảnh báo không hợp lệ"
       }
     },
     "tuning": {
@@ -287,13 +287,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       },
       "2": {
@@ -301,13 +301,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       },
       "3": {
@@ -315,13 +315,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       }
     },
@@ -331,13 +331,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       },
       "102": {
@@ -345,13 +345,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       },
       "103": {
@@ -359,13 +359,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       },
       "104": {
@@ -373,13 +373,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       },
       "105": {
@@ -387,13 +387,13 @@
         "ai_meta": {
           "model": "qwen4-35b-a3b-free",
           "prompt_version": "2.0",
-          "chunks": 28,
+          "chunks": 234,
           "live": 0,
           "cache": 0,
           "recorded": 0,
           "rejected": 0,
           "deduped": 0,
-          "reason": "Fallback đồng bộ theo baseline: Lỗi AI (InternalServerError)"
+          "reason": "Fallback đồng bộ theo baseline: AI trả về 3 cảnh báo không hợp lệ"
         }
       }
     }
